@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Insulin Inside | Buy CGM Sensors, Insulin & Diabetes Medicines Online India',
   description:
-    'Shop genuine FreeStyle Libre 2 Plus (₹4,300), Sinocare iCan i6 (₹3,650), Linx CGM (₹3,200), FreeStyle Libre 14-Day (₹3,000), cold-chain insulins, and Type 1 (TD1) & Type 2 diabetes medicines online. Free All-India 4–5 working day shipping.',
+    'Shop genuine FreeStyle Libre 2 Plus (₹4,300), Sinocare iCan i6 (₹3,650), Linx CGM (₹3,200), FreeStyle Libre 14-Day (₹3,000), cold-chain insulins, and Type 1 (T1D) & Type 2 diabetes medicines online. Free All-India 4–5 working day shipping.',
   alternates: { canonical: SITE_URL },
 };
 
@@ -87,7 +87,7 @@ export default async function Home() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
-              Order sealed CGM sensors, 2°C–8°C cold-chain insulins, and Type 1 (TD1) &amp; Type 2
+              Order sealed CGM sensors, 2°C–8°C cold-chain insulins, and Type 1 (T1D) &amp; Type 2
               medicines at transparent all-inclusive prices — alongside free glucose tracking, Indian
               carb counts, emotional peer support, and government aid discovery.
             </p>
@@ -190,7 +190,7 @@ export default async function Home() {
             <Link href="/track" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
               <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Track</p>
               <h3 className="font-display text-lg font-extrabold text-slate-900">Manage My Glucose &amp; Sensors</h3>
-              <p className="text-xs text-slate-600">Log glucose &amp; carbs, analyze Libre/iCan/Linx CSV Time-in-Range, and print doctor summaries.</p>
+              <p className="text-xs text-slate-600">Log glucose &amp; carbs, review labelled glucose CSV readings, and print doctor summaries.</p>
             </Link>
             <Link href="/nutrition" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
               <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Nutrition</p>
@@ -261,7 +261,7 @@ export default async function Home() {
                 href="/diabetes/type-1"
                 className="px-3.5 py-2 rounded-full bg-white border border-sky-200 text-sky-700 hover:border-sky-400"
               >
-                Type 1 (TD1) Picks →
+                Type 1 (T1D) Picks →
               </Link>
               <Link
                 href="/diabetes/type-2"

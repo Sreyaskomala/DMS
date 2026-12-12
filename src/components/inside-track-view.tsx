@@ -1,5 +1,6 @@
 'use client';
 
+import { parseGlucoseCsv, personalEntries } from '@/lib/track-import';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -21,58 +22,42 @@ interface LogEntry {
   context: 'Fasting' | 'Pre-Meal' | 'Post-Meal' | 'Bedtime' | 'Exercise / Active';
   glucose: number;
   mealNote: string;
-  carbsG: number;
+  carbsG: number | null;
   insulinNote: string;
-  exerciseMins: number;
-  sleepHours: number;
+  exerciseMins: number | null;
+  sleepHours: number | null;
   expenseInr: number;
 }
 
 const STORAGE_KEY = 'insulin-inside-track-v1';
 
-const DEFAULT_LOGS: LogEntry[] = [
-  {
-    id: 'sample-1',
-    date: new Date().toISOString().slice(0, 10),
-    context: 'Fasting',
-    glucose: 112,
-    mealNote: 'Oats + Chia + 1 Boiled Egg',
-    carbsG: 28,
-    insulinNote: 'Basal / usual prescribed routine',
-    exerciseMins: 25,
-    sleepHours: 7.5,
-    expenseInr: 0,
-  },
-];
+type ImportSummary = ReturnType<typeof parseGlucoseCsv> & { fileName: string };
+
+function today() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}
 
 export function InsideTrackView() {
-  const [logs, setLogs] = useState<LogEntry[]>(DEFAULT_LOGS);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
   const [sensorName, setSensorName] = useState('FreeStyle Libre 2 Plus (15 Days)');
   const [sensorTotalDays, setSensorTotalDays] = useState(15);
-  const [sensorStartDate, setSensorStartDate] = useState(() =>
-    new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10),
-  );
+  const [sensorStartDate, setSensorStartDate] = useState('');
+  const [storageError, setStorageError] = useState('');
 
   // Entry inputs
   const [context, setContext] = useState<LogEntry['context']>('Fasting');
-  const [glucose, setGlucose] = useState('118');
+  const [glucose, setGlucose] = useState('');
   const [mealNote, setMealNote] = useState('');
-  const [carbsG, setCarbsG] = useState('35');
+  const [carbsG, setCarbsG] = useState('');
   const [insulinNote, setInsulinNote] = useState('');
-  const [exerciseMins, setExerciseMins] = useState('20');
-  const [sleepHours, setSleepHours] = useState('7');
+  const [exerciseMins, setExerciseMins] = useState('');
+  const [sleepHours, setSleepHours] = useState('');
   const [expenseInr, setExpenseInr] = useState('0');
 
   // Imported CSV glucose stats
-  const [csvStats, setCsvStats] = useState<{
-    fileName: string;
-    readings: number;
-    avgMgDl: number;
-    tirPercent: number;
-    below70Percent: number;
-    above180Percent: number;
-    estimatedGmi: number;
-  } | null>(null);
+  const [csvStats, setCsvStats] = useState<ImportSummary | null>(null);
+  const [preview, setPreview] = useState<ImportSummary | null>(null);
+  const [reading, setReading] = useState(false);
   const [csvError, setCsvError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,13 +65,14 @@ export function InsideTrackView() {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.logs) && parsed.logs.length > 0) setLogs(parsed.logs);
+        if (Array.isArray(parsed.logs)) setLogs(personalEntries<LogEntry>(parsed.logs));
         if (parsed.sensorName) setSensorName(parsed.sensorName);
         if (parsed.sensorTotalDays) setSensorTotalDays(parsed.sensorTotalDays);
-        if (parsed.sensorStartDate) setSensorStartDate(parsed.sensorStartDate);
+        // Legacy saves included a generated activation date even without user input.
+        if (parsed.activationConfirmed && parsed.sensorStartDate) setSensorStartDate(parsed.sensorStartDate);
       }
     } catch {
-      // Safe fallback if storage unavailable
+      setStorageError('Could not load your saved history. Check browser storage before saving.');
     }
   }, []);
 
@@ -94,31 +80,36 @@ export function InsideTrackView() {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ logs: nextLogs, sensorName: sName, sensorTotalDays: sDays, sensorStartDate: sDate }),
+        JSON.stringify({ logs: nextLogs, sensorName: sName, sensorTotalDays: sDays, sensorStartDate: sDate, activationConfirmed: Boolean(sDate) }),
       );
     } catch {
-      // ignore storage quota errors
+      setStorageError('Browser storage failed. Changes may be lost on reload. Export your entries now.');
     }
   };
 
   const addLogEntry = (e: React.FormEvent) => {
     e.preventDefault();
-    const g = Math.max(20, Math.min(600, Number(glucose) || 0));
+    const g = Number(glucose);
     const entry: LogEntry = {
       id: `log-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: today(),
       context,
       glucose: g,
       mealNote: mealNote.trim() || 'Not noted',
-      carbsG: Math.max(0, Number(carbsG) || 0),
-      insulinNote: insulinNote.trim() || 'Recorded separately',
-      exerciseMins: Math.max(0, Number(exerciseMins) || 0),
-      sleepHours: Math.max(0, Math.min(24, Number(sleepHours) || 0)),
+      carbsG: carbsG === '' ? null : Number(carbsG),
+      insulinNote: insulinNote.trim() || 'Not recorded',
+      exerciseMins: exerciseMins === '' ? null : Number(exerciseMins),
+      sleepHours: sleepHours === '' ? null : Number(sleepHours),
       expenseInr: Math.max(0, Number(expenseInr) || 0),
     };
     const next = [entry, ...logs];
     setLogs(next);
     persistState(next);
+    setGlucose('');
+    setCarbsG('');
+    setExerciseMins('');
+    setSleepHours('');
+    setInsulinNote('');
     setMealNote('');
     setExpenseInr('0');
   };
@@ -130,45 +121,21 @@ export function InsideTrackView() {
   };
 
   const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    setCsvStats(null);
+    setPreview(null);
     setCsvError(null);
-    const file = e.target.files?.[0];
     if (!file) return;
+    input.value = '';
+    setReading(true);
     try {
-      const text = await file.text();
-      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-      const values: number[] = [];
-      for (const line of lines.slice(0, 5000)) {
-        const cells = line.split(/[,;\t]/);
-        for (const c of cells) {
-          const num = Number(c.trim());
-          // Standard human CGM reading filter (35..550 mg/dL) ignoring timestamps/years
-          if (Number.isFinite(num) && num >= 38 && num <= 520 && !String(num).includes('.')) {
-            values.push(num);
-            break;
-          }
-        }
-      }
-      if (values.length < 3) {
-        setCsvError('Could not detect enough CGM glucose columns (mg/dL). Ensure export is a CSV with numeric glucose readings.');
-        return;
-      }
-      const sum = values.reduce((a, b) => a + b, 0);
-      const avg = Math.round(sum / values.length);
-      const inRange = values.filter((v) => v >= 70 && v <= 180).length;
-      const below70 = values.filter((v) => v < 70).length;
-      const above180 = values.filter((v) => v > 180).length;
-      const gmi = Number((3.31 + 0.02392 * avg).toFixed(1));
-      setCsvStats({
-        fileName: file.name,
-        readings: values.length,
-        avgMgDl: avg,
-        tirPercent: Math.round((inRange / values.length) * 100),
-        below70Percent: Math.round((below70 / values.length) * 100),
-        above180Percent: Math.round((above180 / values.length) * 100),
-        estimatedGmi: gmi,
-      });
-    } catch {
-      setCsvError('Unable to read the uploaded file.');
+      if (file.size > 5 * 1024 * 1024) throw new Error('Select a CSV no larger than 5 MB.');
+      setPreview({ ...parseGlucoseCsv(await file.text()), fileName: file.name });
+    } catch (error) {
+      setCsvError(error instanceof Error ? error.message : 'Could not read CSV.');
+    } finally {
+      setReading(false);
     }
   };
 
@@ -178,8 +145,8 @@ export function InsideTrackView() {
     const tir = Math.round((logs.filter((l) => l.glucose >= 70 && l.glucose <= 180).length / count) * 100);
     const totalExpense = logs.reduce((acc, l) => acc + l.expenseInr, 0);
 
-    const activeDays = logs.filter((l) => l.exerciseMins >= 20);
-    const inactiveDays = logs.filter((l) => l.exerciseMins < 20);
+    const activeDays = logs.filter((l) => l.exerciseMins != null && l.exerciseMins >= 20);
+    const inactiveDays = logs.filter((l) => l.exerciseMins != null && l.exerciseMins < 20);
     const activeAvg = activeDays.length
       ? Math.round(activeDays.reduce((a, b) => a + b.glucose, 0) / activeDays.length)
       : null;
@@ -193,8 +160,8 @@ export function InsideTrackView() {
 
   const sensorDaysRemaining = useMemo(() => {
     const startMs = new Date(sensorStartDate).getTime();
-    if (Number.isNaN(startMs)) return sensorTotalDays;
-    const elapsedDays = Math.floor((Date.now() - startMs) / 86_400_000);
+    if (!Number.isFinite(startMs) || sensorStartDate > today()) return null;
+    const elapsedDays = Math.floor((Date.parse(today()) - startMs) / 86_400_000);
     return Math.max(0, sensorTotalDays - Math.max(0, elapsedDays));
   }, [sensorStartDate, sensorTotalDays]);
 
@@ -219,14 +186,15 @@ export function InsideTrackView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `insulin-inside-track-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `insulin-inside-track-${today()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="space-y-8">
-      {/* PRIVACY + CLINICAL DISCLAIMER */}
+      {storageError && <p role="alert">{storageError}</p>}
+      {!logs.length && <p>No personal entries yet. Add a reading to begin.</p>}
       <div className="bg-white border border-sky-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-700">
         <div className="flex items-start gap-2.5">
           <ShieldCheck className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
@@ -266,16 +234,16 @@ export function InsideTrackView() {
             <Activity className="w-4 h-4" /> Log Avg Glucose
           </div>
           <p className="font-display text-3xl font-extrabold text-slate-900 mt-2">
-            {summary.avg} <span className="text-sm font-semibold text-slate-500">mg/dL</span>
+            {logs.length ? summary.avg : '—'} <span className="text-sm font-semibold text-slate-500">mg/dL</span>
           </p>
           <p className="text-xs text-slate-500 mt-1">Across {logs.length} personal entries</p>
         </div>
 
         <div className="bg-white border border-sky-100 rounded-2xl p-5">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">
-            <HeartPulse className="w-4 h-4" /> Log Time-in-Range
+            <HeartPulse className="w-4 h-4" /> Logged readings in range
           </div>
-          <p className="font-display text-3xl font-extrabold text-emerald-700 mt-2">{summary.tir}%</p>
+          <p className="font-display text-3xl font-extrabold text-emerald-700 mt-2">{logs.length ? summary.tir + '%' : '—'}</p>
           <p className="text-xs text-slate-500 mt-1">Target band 70–180 mg/dL</p>
         </div>
 
@@ -284,11 +252,11 @@ export function InsideTrackView() {
             <Timer className="w-4 h-4" /> Active Sensor Countdown
           </div>
           <p className="font-display text-3xl font-extrabold text-slate-900 mt-2">
-            {sensorDaysRemaining} Days Left
+            {sensorDaysRemaining === null ? 'Not set' : sensorDaysRemaining + ' days left'}
           </p>
           <p className="text-xs text-slate-600 mt-1 truncate">
-            {sensorName}{' '}
-            {sensorDaysRemaining <= 4 && (
+            {sensorDaysRemaining === null ? 'Enter or reconfirm your activation date below.' : sensorName}{' '}
+            {sensorDaysRemaining !== null && sensorDaysRemaining <= 4 && (
               <Link href="/marketplace?category=CGM+Sensors" className="text-sky-700 font-bold underline">
                 Reorder now →
               </Link>
@@ -316,16 +284,16 @@ export function InsideTrackView() {
             <Sparkles className="w-5 h-5 text-sky-600" /> “What Works for Me?” Pattern Summary
           </h2>
           <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
-            <li className="bg-sky-50 border border-sky-100 rounded-xl p-3">
-              <strong>Sensor Expiry Reminder:</strong> You have approximately{' '}
-              <span className="font-bold text-sky-800">{sensorDaysRemaining} days</span> of coverage
-              remaining on {sensorName}. Plan cold-chain/sensor restock 5 days before expiry.
-            </li>
+            {sensorDaysRemaining !== null && (
+              <li className="bg-sky-50 border border-sky-100 rounded-xl p-3">
+                Estimated coverage remaining on {sensorName}: {sensorDaysRemaining} days.
+              </li>
+            )}
             {summary.activeAvg !== null && summary.inactiveAvg !== null ? (
               <li className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
                 <strong>Observed Activity Pattern:</strong> Entries with 20+ min activity averaged{' '}
                 <strong>{summary.activeAvg} mg/dL</strong> vs{' '}
-                <strong>{summary.inactiveAvg} mg/dL</strong> on lighter days.
+                <strong>{summary.inactiveAvg} mg/dL</strong> for entries with less than 20 minutes recorded.
               </li>
             ) : (
               <li className="bg-sky-50 border border-sky-100 rounded-xl p-3">
@@ -349,11 +317,11 @@ export function InsideTrackView() {
             <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="w-5 h-5 text-sky-600" /> Import CGM Report CSV
             </h2>
-            <span className="text-[11px] font-bold text-slate-500">LibreView / iCan / Linx CSV</span>
+            <span className="text-[11px] font-bold text-slate-500">CSV up to 5 MB</span>
           </div>
           <p className="text-xs text-slate-600">
-            Upload your exported CGM CSV file to compute local Time-in-Range (70–180 mg/dL), low/high
-            exposure, mean glucose, and estimated GMI in your browser.
+            Use a labelled glucose column in mg/dL. Each reading has equal weight.
+            These percentages describe recorded samples only. Gaps and uneven sampling affect the results.
           </p>
           <div>
             <label htmlFor="cgm-csv-input" className="sr-only">
@@ -363,21 +331,31 @@ export function InsideTrackView() {
               id="cgm-csv-input"
               type="file"
               accept=".csv,.txt"
+              disabled={reading}
               onChange={handleCsvUpload}
               className="block w-full text-xs text-slate-700 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-sky-700 file:text-white hover:file:bg-sky-800"
             />
           </div>
           {csvError && <p className="text-xs font-semibold text-rose-700">{csvError}</p>}
+          {preview && (
+            <div className="space-y-2 text-sm print:hidden">
+              <p>Column: {preview.column}. First readings: {preview.preview.join(', ')} mg/dL.
+                {' '}{preview.readings} readings, {preview.blanks} empty cells skipped.</p>
+              <button type="button" className="rounded-lg bg-sky-800 text-white p-2"
+                onClick={() => { setCsvStats(preview); setPreview(null); }}>Confirm glucose column</button>
+              <button type="button" className="p-2" onClick={() => setPreview(null)}>Cancel</button>
+            </div>
+          )}
           {csvStats && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-sky-50 border border-sky-100 rounded-2xl p-4 text-center">
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-500">TIR (70–180)</p>
+                <p className="text-[10px] font-bold uppercase text-slate-500">Samples 70–180</p>
                 <p className="font-display text-lg font-extrabold text-emerald-700">{csvStats.tirPercent}%</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-500">Mean / GMI</p>
+                <p className="text-[10px] font-bold uppercase text-slate-500">Mean mg/dL</p>
                 <p className="font-display text-lg font-extrabold text-sky-800">
-                  {csvStats.avgMgDl} ({csvStats.estimatedGmi}%)
+                  {csvStats.avgMgDl}
                 </p>
               </div>
               <div>
@@ -429,6 +407,7 @@ export function InsideTrackView() {
             <input
               id="track-sensor-start"
               type="date"
+              max={today()}
               value={sensorStartDate}
               onChange={(e) => {
                 setSensorStartDate(e.target.value);
@@ -473,6 +452,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-glucose"
+                min={1} step="any"
                 type="number"
                 required
                 value={glucose}
@@ -486,6 +466,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-carbs"
+                min={0}
                 type="number"
                 value={carbsG}
                 onChange={(e) => setCarbsG(e.target.value)}
@@ -498,6 +479,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-exercise"
+                min={0}
                 type="number"
                 value={exerciseMins}
                 onChange={(e) => setExerciseMins(e.target.value)}
@@ -536,6 +518,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-sleep"
+                min={0} max={24}
                 type="number"
                 step="0.5"
                 value={sleepHours}
@@ -593,11 +576,12 @@ export function InsideTrackView() {
                 <td className="py-2.5 pr-3">
                   <p className="text-slate-800">{l.mealNote}</p>
                   <p className="text-slate-500">
-                    {l.carbsG}g carbs · {l.insulinNote}
+                    {l.carbsG == null ? 'Carbs not recorded' : l.carbsG + 'g carbs'} · {l.insulinNote}
                   </p>
                 </td>
                 <td className="py-2.5 pr-3 text-slate-600">
-                  {l.exerciseMins} min · {l.sleepHours}h sleep
+                  {l.exerciseMins == null ? 'Activity not recorded' : l.exerciseMins + ' min'} ·{' '}
+                  {l.sleepHours == null ? 'Sleep not recorded' : l.sleepHours + 'h sleep'}
                 </td>
                 <td className="py-2.5 pr-3 font-mono text-slate-700">
                   {l.expenseInr > 0 ? `₹${l.expenseInr}` : '—'}

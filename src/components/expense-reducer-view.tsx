@@ -18,7 +18,7 @@ import { REGIONAL_CHEMIST_DIRECTORY } from '@/lib/vision2030-data';
 export function ExpenseReducerView() {
   // Default illustrative monthly expenditure for a CGM + MDI user
   const [cgmCount, setCgmCount] = useState(2);
-  const [currentCgmUnitPrice, setCurrentCgmUnitPrice] = useState(5299);
+  const [currentCgmUnitPrice, setCurrentCgmUnitPrice] = useState('');
   const [monthlyInsulin, setMonthlyInsulin] = useState(2400);
   const [monthlyNeedles, setMonthlyNeedles] = useState(650);
   const [monthlyStrips, setMonthlyStrips] = useState(800);
@@ -36,23 +36,13 @@ export function ExpenseReducerView() {
   const cgms = useMemo(() => ALL_STORE_PRODUCTS.filter((p) => p.category === 'CGM Sensors'), []);
   const selectedSensor = cgms.find((c) => c.id === preferredSensorId) ?? cgms[0];
 
-  const currentMonthlyTotal =
-    cgmCount * currentCgmUnitPrice + monthlyInsulin + monthlyNeedles + monthlyStrips + monthlyOther;
+  const hasPrice = cgmCount === 0 || currentCgmUnitPrice !== '';
+  const otherCosts = monthlyInsulin + monthlyNeedles + monthlyStrips + monthlyOther;
+  const currentMonthlyTotal = cgmCount * Number(currentCgmUnitPrice) + otherCosts;
   const currentAnnualTotal = currentMonthlyTotal * 12;
-
-  // Transparent direct price estimate on Insulin Inside (all taxes & courier included)
-  const optimizedCgmMonthly = cgmCount * selectedSensor.price;
-  // Direct transparent pricing on needles/strips & zero hidden shipping fee
-  const estimatedNeedlesSavings = Math.round(monthlyNeedles * 0.15);
-  const estimatedStripsSavings = Math.round(monthlyStrips * 0.12);
-  const projectedMonthlyTotal =
-    optimizedCgmMonthly +
-    monthlyInsulin +
-    Math.max(0, monthlyNeedles - estimatedNeedlesSavings) +
-    Math.max(0, monthlyStrips - estimatedStripsSavings) +
-    monthlyOther;
-  const monthlySavings = Math.max(0, currentMonthlyTotal - projectedMonthlyTotal);
-  const annualSavings = monthlySavings * 12;
+  const projectedMonthlyTotal = cgmCount * selectedSensor.price + otherCosts;
+  const difference = Math.round((currentMonthlyTotal - projectedMonthlyTotal) * 100) / 100;
+  const comparison = difference > 0 ? 'Estimated savings' : difference < 0 ? 'Additional cost' : 'No change';
 
   const filteredCatalog = useMemo(() => {
     const q = priceSearch.trim().toLowerCase();
@@ -82,6 +72,7 @@ export function ExpenseReducerView() {
 
   const handleReserveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!filteredChemists.some(c => reserveChemist === c.city + ' (' + c.pincode + ')')) return;
     if (!reservePhone.trim() || !reserveItem.trim()) return;
     setReserveStatus('Submitting local reserve request...');
     try {
@@ -95,7 +86,7 @@ export function ExpenseReducerView() {
           message: `Chemist: ${reserveChemist || 'Nearest Partner'} | Requested item/city: ${reserveItem.trim()}`,
         }),
       });
-      if (res.ok) {
+      if (res.ok && (await res.json()).success) {
         setReserveStatus('Logged! Our fulfillment coordinator will confirm local stock on WhatsApp/call shortly.');
         setReserveItem('');
       } else {
@@ -120,8 +111,7 @@ export function ExpenseReducerView() {
             </h2>
           </div>
           <p className="text-xs text-slate-500 max-w-xs">
-            30-day household budget estimator. Figures reflect retail MRP vs Insulin Inside
-            all-inclusive prices (GST &amp; shipping included).
+            Enter your current sensor price. Other costs start as editable examples and stay the same in both budgets. Annual estimates use 12 monthly budgets.
           </p>
         </div>
 
@@ -152,8 +142,9 @@ export function ExpenseReducerView() {
                 id="cgm-current-price"
                 type="number"
                 min={0}
+                step="0.01" disabled={cgmCount === 0} placeholder="Enter actual price"
                 value={currentCgmUnitPrice}
-                onChange={(e) => setCurrentCgmUnitPrice(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setCurrentCgmUnitPrice(e.target.value === '' ? '' : String(Math.max(0, Number(e.target.value))))}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-sm font-mono text-slate-900"
               />
             </div>
@@ -239,11 +230,11 @@ export function ExpenseReducerView() {
             </p>
             <div className="flex justify-between text-sm border-b border-sky-900/70 pb-3">
               <span className="text-slate-300">Current Monthly Spend</span>
-              <span className="font-mono font-bold">₹{currentMonthlyTotal.toLocaleString('en-IN')}</span>
+              <span className="font-mono font-bold">{hasPrice ? '₹' + currentMonthlyTotal.toLocaleString('en-IN') : '—'}</span>
             </div>
             <div className="flex justify-between text-sm border-b border-sky-900/70 pb-3">
               <span className="text-slate-300">Current Annual Spend</span>
-              <span className="font-mono font-bold">₹{currentAnnualTotal.toLocaleString('en-IN')}</span>
+              <span className="font-mono font-bold">{hasPrice ? '₹' + currentAnnualTotal.toLocaleString('en-IN') : '—'}</span>
             </div>
             <div className="flex justify-between text-sm border-b border-sky-900/70 pb-3">
               <span className="text-sky-200">With Insulin Inside Direct</span>
@@ -252,17 +243,16 @@ export function ExpenseReducerView() {
               </span>
             </div>
 
-            <div className="bg-emerald-950/70 border border-emerald-700/60 rounded-2xl p-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-                <Sparkles className="w-4 h-4" /> Estimated Annual Savings
-              </div>
-              <p className="font-display text-3xl font-extrabold text-white mt-1">
-                ₹{annualSavings.toLocaleString('en-IN')} / year
+            <div role="status" className="rounded-2xl border border-sky-700 p-4">
+              <p className="flex items-center gap-2 text-sm font-bold">
+                <Sparkles className="w-4 h-4" />
+                {hasPrice ? comparison : 'Enter your sensor price to compare costs'}
               </p>
-              <p className="text-xs text-emerald-200 mt-1">
-                ~₹{monthlySavings.toLocaleString('en-IN')}/month saved cleanly with all taxes &amp;
-                4–5 day Pan-India courier included.
-              </p>
+              {hasPrice && (
+                <p className="mt-2 text-xl font-bold">
+                  ₹{Math.abs(difference).toLocaleString('en-IN')} / month · ₹{(Math.abs(difference) * 12).toLocaleString('en-IN')} / year
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1">
@@ -352,7 +342,7 @@ export function ExpenseReducerView() {
                     </td>
                     <td className="py-3 pr-4 text-[11px] font-semibold text-slate-600">
                       {item.coldChain ? '2°C–8°C Cold Pack' : item.storageTempRange}
-                      {item.prescriptionRequired ? ' · Rx Verified' : ' · OTC'}
+                      {item.prescriptionRequired ? ' · Prescription required' : ' · OTC'}
                     </td>
                     <td className="py-3 text-right">
                       <Link
@@ -378,11 +368,11 @@ export function ExpenseReducerView() {
               <Store className="w-3.5 h-3.5" /> Local Chemist Network · TS &amp; AP Pilot
             </span>
             <h2 className="font-display text-2xl font-extrabold text-slate-900 mt-2">
-              Find &amp; Reserve Verified Cold-Chain Stock Nearby
+              Request a Local Stock Check
             </h2>
             <p className="text-sm text-slate-600 mt-1">
               Travelling between Hyderabad, Godavarikhani, Warangal, Vizag, or Vijayawada? Check
-              verified associate desks and request same-day local reserve.
+              the desks below. Availability and pickup require confirmation. A request does not reserve stock.
             </p>
           </div>
           <div className="flex gap-2">
@@ -390,7 +380,7 @@ export function ExpenseReducerView() {
               <button
                 key={st}
                 type="button"
-                onClick={() => setStateFilter(st)}
+                onClick={() => { setStateFilter(st); setReserveChemist(''); setReserveStatus(null); }}
                 className={`px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer ${
                   stateFilter === st
                     ? 'bg-sky-700 text-white'
@@ -412,13 +402,14 @@ export function ExpenseReducerView() {
             id="chemist-search"
             type="text"
             value={chemistQuery}
-            onChange={(e) => setChemistQuery(e.target.value)}
+            onChange={(e) => { setChemistQuery(e.target.value); setReserveChemist(''); setReserveStatus(null); }}
             placeholder="Filter by Hyderabad, Godavarikhani, 505209, Tresiba..."
             className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-xs text-slate-900"
           />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {!filteredChemists.length && <p role="status">No matching pickup desk. Clear the search or choose another region.</p>}
           {filteredChemists.map((c) => (
             <div key={c.id} className="bg-sky-50/50 border border-sky-100 rounded-2xl p-5 flex flex-col justify-between gap-3">
               <div className="space-y-2">
@@ -447,7 +438,7 @@ export function ExpenseReducerView() {
                   onClick={() => setReserveChemist(`${c.city} (${c.pincode})`)}
                   className="text-xs font-bold bg-white border border-sky-200 hover:border-sky-400 text-slate-800 px-3 py-1 rounded-full cursor-pointer"
                 >
-                  Reserve →
+                  Select desk →
                 </button>
               </div>
             </div>
@@ -463,8 +454,8 @@ export function ExpenseReducerView() {
               id="reserve-city"
               type="text"
               value={reserveChemist}
-              onChange={(e) => setReserveChemist(e.target.value)}
-              placeholder="e.g. Godavarikhani (505209)"
+              readOnly
+              placeholder="Choose a desk above"
               className="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs text-slate-900"
             />
           </div>
@@ -497,10 +488,10 @@ export function ExpenseReducerView() {
             />
           </div>
           <button
-            type="submit"
+            type="submit" disabled={!reserveChemist}
             className="bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer"
           >
-            Request Stock Hold
+            Request stock check
           </button>
           {reserveStatus && (
             <p className="sm:col-span-4 text-xs font-semibold text-emerald-800">{reserveStatus}</p>
