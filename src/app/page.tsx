@@ -1,321 +1,480 @@
-"use client"
-
-import { useState } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import Link from 'next/link';
 import {
-    Activity, BookOpen, Heart, Search, ChevronRight,
-    Users, MapPin, Store, Snowflake,
-    CheckCircle2, Sparkles, FileText
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { HYDERABAD_PHARMACIES } from "@/lib/pharmacy-data";
+  Activity,
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  ShieldCheck,
+  Snowflake,
+  Truck,
+  HeartPulse,
+  Pill,
+} from 'lucide-react';
+import {
+  CGM_PRODUCTS,
+  DIABETES_STORE_FAQS,
+  INSULIN_AND_MEDICINE_PRODUCTS,
+  SITE_URL,
+} from '@/lib/store-catalog';
+import { ProductCard } from '@/components/product-card';
+
+export const metadata: Metadata = {
+  title: 'Insulin Inside | India’s Dedicated Store for CGMs, Insulin & Diabetes (T1D / TD1 & Type 2)',
+  description:
+    'India’s #1 dedicated diabetes e-commerce store. Order genuine FreeStyle Libre 2 Plus, Sinocare iCan i6, Linx CGM, FreeStyle Libre 14-day sensors, cold-chain insulins, and Type 1 (TD1) & Type 2 medications with 4–5 working day All-India delivery.',
+  alternates: { canonical: SITE_URL },
+};
+
+const HOME_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'FAQPage',
+      mainEntity: DIABETES_STORE_FAQS.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    },
+    ...CGM_PRODUCTS.map((p) => ({
+      '@type': 'Product',
+      name: p.name,
+      brand: { '@type': 'Brand', name: p.brand },
+      description: p.description,
+      sku: p.id,
+      url: `${SITE_URL}/products/${p.id}`,
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: p.price,
+        availability: 'https://schema.org/InStock',
+        url: `${SITE_URL}/products/${p.id}`,
+      },
+    })),
+  ],
+};
+
+function HeroSection() {
+  return (
+    <section className="relative pt-12 pb-16 lg:pt-20 lg:pb-24 overflow-hidden border-b border-sky-100">
+      <div className="absolute inset-0 bg-sky-grid pointer-events-none opacity-65" aria-hidden="true" />
+
+      <div className="container mx-auto px-4 sm:px-6 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* Left Copy */}
+        <div className="lg:col-span-6 min-w-0">
+          <div className="inline-flex items-center gap-2.5 bg-white border border-sky-200 shadow-sm px-4 py-1.5 rounded-full mb-6">
+            <span className="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0" />
+            <span className="text-xs font-semibold text-sky-900 tracking-wide">
+              India’s Dedicated Diabetes, Insulin &amp; CGM Store
+            </span>
+          </div>
+
+          <h1
+            className="font-display font-extrabold text-slate-900 leading-[1.08] mb-5"
+            style={{ fontSize: 'clamp(2.3rem, 4.3vw, 3.7rem)' }}
+          >
+            Everything for{' '}
+            <span className="text-sky-600">Diabetes</span>,{' '}
+            <span className="text-amber-600">Insulin</span> &amp; CGMs.
+          </h1>
+
+          <p className="text-lg text-slate-600 mb-7 max-w-xl leading-relaxed">
+            Built exclusively for <strong className="text-slate-900">Type 1 Diabetes (T1D / TD1)</strong>{' '}
+            and <strong className="text-slate-900">Type 2 Diabetes (T2D)</strong> across India. Order
+            genuine Continuous Glucose Monitors, 2°C–8°C cold-chain insulins, oral therapy, pen
+            needles, and coolers at transparent prices—all taxes and 4–5 working day Pan-India
+            delivery included.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-3.5">
+            <Link
+              href="/marketplace?category=CGM+Sensors"
+              className="bg-sky-600 hover:bg-sky-700 text-white px-7 py-3.5 rounded-full font-semibold text-sm text-center shadow-lg shadow-sky-600/20 inline-flex items-center justify-center gap-2"
+            >
+              Shop CGM Sensors <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/marketplace"
+              className="bg-white border border-amber-300 hover:border-amber-400 hover:bg-amber-50/70 text-slate-800 px-7 py-3.5 rounded-full font-semibold text-sm text-center inline-flex items-center justify-center gap-2"
+            >
+              Browse All Insulins &amp; Medicines
+            </Link>
+          </div>
+
+          {/* Trust Pills */}
+          <div className="mt-9 pt-6 border-t border-sky-200/70">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+              Guaranteed Direct Supply &amp; Dispatch
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              {[
+                'All Taxes & Shipping Included',
+                '4–5 Days Pan-India (Hyderabad · Vizag Express)',
+                '100% Genuine Sealed Sensors',
+                'Cold-Chain 2°C–8°C Insulins',
+              ].map((badge) => (
+                <span
+                  key={badge}
+                  className="inline-flex items-center gap-1.5 bg-white border border-sky-100 text-slate-800 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium shadow-xs"
+                >
+                  <ShieldCheck className="w-4 h-4 text-sky-600 flex-shrink-0" />
+                  {badge}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Static AVI-Style Hero Card with CGM Live Pricing */}
+        <div className="lg:col-span-6 min-w-0">
+          <div className="bg-white border border-sky-100 rounded-[2rem] p-3.5 shadow-[0_30px_80px_-20px_rgba(2,132,199,0.2)]">
+            <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-sky-950">
+              <Image
+                src="/hero-new.png"
+                alt="Insulin Inside — Continuous Glucose Monitors and Cold-Chain Insulins in India"
+                fill
+                priority
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 48vw"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-sky-950/20 to-transparent" />
+
+              <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1 rounded-full text-xs font-semibold text-slate-800 shadow-xs">
+                  <Activity className="w-3.5 h-3.5 text-sky-600" />
+                  Diabetes E-Commerce Hub
+                </span>
+                <span className="bg-amber-500 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-xs">
+                  4–5 Days All India
+                </span>
+              </div>
+
+              <div className="absolute bottom-3 left-4 right-4 text-white">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-0.5">
+                  All-Inclusive Sensor Pricing · Zero Hidden Costs
+                </p>
+                <p className="text-base sm:text-lg font-bold leading-snug">
+                  Type 1 (TD1) &amp; Type 2 Continuous Glucose Monitors &amp; Medicines
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3.5">
+              {CGM_PRODUCTS.map((cgm, idx) => (
+                <Link
+                  key={cgm.id}
+                  href={`/products/${cgm.id}`}
+                  className="bg-sky-50/85 hover:bg-sky-100/70 border border-sky-100 rounded-xl px-3 py-3 text-center"
+                >
+                  <p
+                    className={`font-display font-extrabold text-lg leading-none ${
+                      idx % 2 === 1 ? 'text-amber-600' : 'text-sky-700'
+                    }`}
+                  >
+                    ₹{cgm.price.toLocaleString('en-IN')}
+                  </p>
+                  <p className="font-mono text-[11px] font-semibold text-slate-600 mt-1.5 truncate">
+                    {cgm.name.replace(' CGM Sensor', '').replace(' (14 Days)', ' 14d').replace(' (Vitatok Compatible)', '')}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
-    const [heroSearch, setHeroSearch] = useState("");
+  return (
+    <div className="bg-transparent">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(HOME_JSON_LD) }}
+      />
 
-    return (
-        <div className="flex flex-col min-h-screen bg-white text-slate-900 font-sans">
-            <main className="flex-1">
-                {/* 1. TOP ANNOUNCEMENT BANNER */}
-                <div className="bg-[#003E7E] text-white py-2 px-4 text-xs font-semibold">
-                    <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-                        <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span><strong>India&apos;s Biggest Diabetes Platform:</strong> Supporting neighbourhood pharmacies &amp; helping patients access trusted diabetes care across India.</span>
-                        </div>
-                        <div className="flex items-center gap-3 font-bold text-blue-200">
-                            <Link href="/pharmacy-portal" className="text-white hover:text-[#009CDF] underline">
-                                For Partner Chemists →
-                            </Link>
-                        </div>
-                    </div>
-                </div>
+      <HeroSection />
 
-                {/* 2. HERO SECTION */}
-                <section className="relative bg-gradient-to-br from-[#F0F7FF] via-white to-blue-50/40 min-h-[620px] flex items-center overflow-hidden pb-20 pt-12">
-                    <div className="absolute top-0 right-0 w-[55%] h-full bg-[#EAF6FF] rounded-bl-[180px] z-0 opacity-40 hidden lg:block"></div>
+      {/* 1. FEATURED CGM SENSORS */}
+      <section className="py-20 bg-white" aria-labelledby="cgm-heading">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-1.5 rounded-full text-xs font-semibold mb-4">
+                No Hidden Cost · GST &amp; All-India Shipping Included
+              </span>
+              <h2
+                id="cgm-heading"
+                className="font-display text-3xl md:text-5xl font-extrabold text-slate-900"
+              >
+                Continuous Glucose Monitors <span className="text-sky-600">(CGMs)</span>
+              </h2>
+              <p className="text-slate-600 mt-3 text-base sm:text-lg leading-relaxed">
+                Same-day Mon–Sat dispatch across India. Priority delivery corridors to{' '}
+                <strong>Hyderabad (Telangana)</strong>, <strong>Visakhapatnam &amp; Andhra Pradesh</strong>.
+              </p>
+            </div>
+            <Link
+              href="/marketplace?category=CGM+Sensors"
+              className="text-sky-700 hover:text-amber-600 font-semibold text-sm inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              Compare &amp; Shop All CGMs <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
 
-                    <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 grid lg:grid-cols-12 gap-12 items-center">
-                        {/* Left Hero Content (7 cols) */}
-                        <div className="lg:col-span-7 space-y-6">
-                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-100/80 text-[#003E7E] text-xs font-bold uppercase tracking-wider">
-                                <Sparkles className="w-3.5 h-3.5 text-[#009CDF]" />
-                                India&apos;s Biggest Diabetes Platform
-                            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+            {CGM_PRODUCTS.map((cgm) => (
+              <ProductCard key={cgm.id} product={cgm} />
+            ))}
+          </div>
 
-                            <h1 className="text-4xl sm:text-6xl font-extrabold text-[#003E7E] leading-[1.08] tracking-tight">
-                                Your Diabetes. <br />
-                                <span className="text-[#009CDF]">One Place to Manage It.</span>
-                            </h1>
-
-                            <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed font-medium">
-                                Track glucose, insulin, and Indian meals effortlessly. Find genuine medicines from verified neighbourhood pharmacies across India with 100% cold-chain assurance and transparent neighbourhood pricing.
-                            </p>
-
-                            {/* Hero Interactive Search Bar */}
-                            <div className="bg-white p-2 rounded-2xl shadow-xl border border-slate-200 max-w-xl flex items-center gap-2">
-                                <div className="flex items-center gap-2 px-3 flex-1">
-                                    <Search className="h-4 w-4 text-[#009CDF] shrink-0" />
-                                    <input
-                                        type="text"
-                                        value={heroSearch}
-                                        onChange={(e) => setHeroSearch(e.target.value)}
-                                        placeholder="Search Lantus, NovoRapid, Metformin, Accu-Chek..."
-                                        className="w-full bg-transparent text-xs sm:text-sm outline-none font-medium placeholder:text-slate-400"
-                                    />
-                                </div>
-                                <Button
-                                    asChild
-                                    className="bg-[#003E7E] hover:bg-[#002a5e] text-white font-bold text-xs h-10 px-5 rounded-xl shrink-0"
-                                >
-                                    <Link href={`/marketplace${heroSearch ? `?q=${encodeURIComponent(heroSearch)}` : ""}`}>
-                                        Find Medicine
-                                    </Link>
-                                </Button>
-                            </div>
-
-                            {/* Primary Action Buttons */}
-                            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                                <Button size="lg" className="rounded-2xl bg-[#003E7E] hover:bg-[#002a5e] h-13 px-8 text-sm font-bold shadow-xl shadow-blue-900/10" asChild>
-                                    <Link href="/dashboard">
-                                        <Activity className="h-4 w-4 mr-2 text-[#009CDF]" /> Start Tracking Free
-                                    </Link>
-                                </Button>
-                                <Button size="lg" variant="outline" className="rounded-2xl border-2 border-[#003E7E] text-[#003E7E] font-bold hover:bg-blue-50 h-13 px-6 text-sm flex gap-2" asChild>
-                                    <Link href="/marketplace">
-                                        <Store className="h-4 w-4" /> Chemist Partner Network
-                                    </Link>
-                                </Button>
-                            </div>
-
-                            {/* Trust Signals */}
-                            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-500 pt-2">
-                                <span className="flex items-center gap-1 text-emerald-700">
-                                    <CheckCircle2 className="h-3.5 w-3.5" /> Telangana DCA Compliant
-                                </span>
-                                <span>•</span>
-                                <span className="flex items-center gap-1 text-cyan-700">
-                                    <Snowflake className="h-3.5 w-3.5" /> 2°C - 8°C Cold-Chain Assured
-                                </span>
-                                <span>•</span>
-                                <span className="flex items-center gap-1 text-[#E31C79]">
-                                    <Heart className="h-3.5 w-3.5" /> Save 20% - 80% on Refills
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Right Hero Product Card Showcase (5 cols) */}
-                        <div className="lg:col-span-5 relative">
-                            <div className="bg-white p-6 rounded-3xl shadow-2xl border border-slate-100 space-y-4 relative z-10">
-                                <div className="flex items-center justify-between border-b pb-3">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></div>
-                                        <span className="text-xs font-bold text-slate-800">Live Chemist Refill Hub</span>
-                                    </div>
-                                    <Badge className="bg-blue-50 text-[#003E7E] text-[10px] font-bold">
-                                        8 Chemists Active
-                                    </Badge>
-                                </div>
-
-                                {/* Sample Item Preview */}
-                                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <Badge className="bg-[#003E7E] text-white text-[10px]">Basal Insulin</Badge>
-                                            <h4 className="font-bold text-slate-900 text-sm mt-1">Lantus SoloStar Pen (100 IU/ml)</h4>
-                                            <p className="text-[11px] text-slate-500">In stock at Sri Balaji Medical (Banjara Hills)</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <div className="text-[11px] text-slate-400 line-through">MRP ₹985</div>
-                                            <div className="text-lg font-black text-emerald-700">₹795</div>
-                                            <div className="text-[10px] text-emerald-600 font-bold">Save ₹190 (19%)</div>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center justify-between text-[11px] pt-1 text-slate-600 border-t">
-                                        <span className="flex items-center gap-1 text-cyan-700 font-medium">
-                                            <Snowflake className="h-3 w-3" /> Cold-Chain 3.8°C Monitored
-                                        </span>
-                                        <span className="font-bold text-[#003E7E]">Ready for 4h Hold</span>
-                                    </div>
-                                </div>
-
-                                {/* Jan Aushadhi Banner */}
-                                <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl text-xs space-y-1">
-                                    <div className="flex items-center justify-between font-bold text-amber-900">
-                                        <span>PMBJP Jan Aushadhi Regular Insulin:</span>
-                                        <span className="text-emerald-700 font-black text-sm">₹140 / vial</span>
-                                    </div>
-                                    <p className="text-[11px] text-amber-800">
-                                        Available at Osmania Hospital Jan Aushadhi Kendra (83% cheaper than branded).
-                                    </p>
-                                </div>
-
-                                <Button asChild className="w-full bg-[#003E7E] hover:bg-[#002a5e] text-white font-bold text-xs h-10 rounded-xl">
-                                    <Link href="/marketplace">
-                                        Explore All 50+ Diabetes Medicines →
-                                    </Link>
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* 3. WHAT DO YOU NEED TODAY? QUICK ACTIONS */}
-                <section className="bg-slate-50 py-12 border-y border-slate-200">
-                    <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="text-center max-w-xl mx-auto mb-8 space-y-1">
-                            <h2 className="text-2xl font-bold text-[#003E7E]">What do you need today?</h2>
-                            <p className="text-xs sm:text-sm text-slate-500">Quick tools to manage your diabetes or find affordable supplies</p>
-                        </div>
-
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            {[
-                                { title: "Log Glucose & Vitals", subtitle: "Record FBS, PBS, BP & Weight", icon: <Activity className="h-6 w-6" />, href: "/dashboard", color: "bg-blue-50 text-[#003E7E]" },
-                                { title: "Find Medicine & Save", subtitle: "Live stock at partner chemists", icon: <Store className="h-6 w-6" />, href: "/marketplace", color: "bg-emerald-50 text-emerald-800" },
-                                { title: "Doctor PDF Report", subtitle: "1-Click clinical summary", icon: <FileText className="h-6 w-6" />, href: "/dashboard", color: "bg-pink-50 text-[#E31C79]" },
-                                { title: "Indian Food Carb Guide", subtitle: "Roti, Rice, Dosa exchanges", icon: <BookOpen className="h-6 w-6" />, href: "/library", color: "bg-amber-50 text-amber-800" },
-                            ].map((item, i) => (
-                                <Link
-                                    key={i}
-                                    href={item.href}
-                                    className="bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-lg hover:-translate-y-1 transition-all group"
-                                >
-                                    <div className={`w-12 h-12 rounded-xl ${item.color} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}>
-                                        {item.icon}
-                                    </div>
-                                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-[#003E7E] transition-colors">{item.title}</h3>
-                                    <p className="text-xs text-slate-500 mt-1">{item.subtitle}</p>
-                                </Link>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                {/* 4. THE FOUR PILLARS OF INSULIN INSIDE */}
-                <section className="py-20 bg-white">
-                    <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-                            <Badge className="bg-[#009CDF] text-white border-none font-bold text-xs uppercase tracking-wider">
-                                Comprehensive Diabetes Care
-                            </Badge>
-                            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#003E7E]">
-                                Everything You Need In One Platform
-                            </h2>
-                            <p className="text-slate-600 text-sm">
-                                Built specifically for Indian patients, caregivers, and neighbourhood pharmacies.
-                            </p>
-                        </div>
-
-                        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                            {[
-                                {
-                                    icon: <Activity className="h-6 w-6 text-[#009CDF]" />,
-                                    title: "1. Manage Daily",
-                                    desc: "Quick vitals logging (Glucose, Basal/Bolus insulin, Oral meds, BP, Weight) with smart refill prediction engine.",
-                                    linkText: "Open Tracker",
-                                    href: "/dashboard"
-                                },
-                                {
-                                    icon: <Store className="h-6 w-6 text-emerald-600" />,
-                                    title: "2. Access & Save",
-                                    desc: "Reserve medicines directly at verified neighbourhood chemists. Compare with Jan Aushadhi generic alternatives.",
-                                    linkText: "Find Medicine",
-                                    href: "/marketplace"
-                                },
-                                {
-                                    icon: <BookOpen className="h-6 w-6 text-[#E31C79]" />,
-                                    title: "3. Medically Reviewed",
-                                    desc: "Clinical guides for Indian diets (Roti/Rice glycemic loads, summer insulin storage, hypo emergency 15-15 rule).",
-                                    linkText: "Browse Library",
-                                    href: "/library"
-                                },
-                                {
-                                    icon: <Users className="h-6 w-6 text-amber-600" />,
-                                    title: "4. Peer Community",
-                                    desc: "Moderated peer discussions for Type 1, Type 2, and Parents. Connect with local chapters across India.",
-                                    linkText: "Join Community",
-                                    href: "/community"
-                                },
-                            ].map((pillar, i) => (
-                                <div key={i} className="bg-slate-50 p-6 rounded-2xl border border-slate-100 hover:border-blue-200 hover:bg-white hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
-                                    <div className="space-y-3">
-                                        <div className="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center">
-                                            {pillar.icon}
-                                        </div>
-                                        <h3 className="text-lg font-bold text-[#003E7E]">{pillar.title}</h3>
-                                        <p className="text-xs text-slate-600 leading-relaxed">{pillar.desc}</p>
-                                    </div>
-                                    <div className="pt-6">
-                                        <Link href={pillar.href} className="text-xs font-bold text-[#003E7E] hover:text-[#009CDF] flex items-center gap-1">
-                                            {pillar.linkText} <ChevronRight className="h-3.5 w-3.5" />
-                                        </Link>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                {/* 5. HYDERABAD PHARMACY SHOWCASE */}
-                <section className="py-16 bg-gradient-to-b from-blue-50/50 to-white border-t border-slate-200">
-                    <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
-                            <div>
-                                <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-xs">
-                                    Local Business Empowerment
-                                </Badge>
-                                <h2 className="text-2xl sm:text-3xl font-bold text-[#003E7E] mt-1">
-                                    Verified Chemist Partner Network
-                                </h2>
-                                <p className="text-xs sm:text-sm text-slate-500">
-                                    Empowering independent neighbourhood pharmacies across India with digital discovery and live demand intelligence.
-                                </p>
-                            </div>
-                            <Button asChild variant="outline" className="border-[#003E7E] text-[#003E7E] font-bold text-xs">
-                                <Link href="/marketplace">View All Localities →</Link>
-                            </Button>
-                        </div>
-
-                        <div className="grid md:grid-cols-3 gap-6">
-                            {HYDERABAD_PHARMACIES.slice(0, 3).map((pharma) => (
-                                <div key={pharma.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-md space-y-3">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <h3 className="font-bold text-slate-900 text-sm">{pharma.name}</h3>
-                                            <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                                                <MapPin className="h-3 w-3 text-[#E31C79]" /> {pharma.locality}
-                                            </p>
-                                        </div>
-                                        <Badge className="bg-blue-100 text-[#003E7E] text-xs font-bold">
-                                            ★ {pharma.rating}
-                                        </Badge>
-                                    </div>
-
-                                    <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl space-y-1">
-                                        <div className="flex justify-between">
-                                            <span>Telangana DCA Lic:</span>
-                                            <strong className="font-mono text-slate-800">{pharma.dcaLicenceNo.slice(0, 15)}...</strong>
-                                        </div>
-                                        <div className="flex justify-between text-cyan-800 font-bold">
-                                            <span>Cold-Chain Status:</span>
-                                            <span>{pharma.coldChainTempCurrent} ✓</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="text-[11px] text-emerald-800 font-medium bg-emerald-50 p-2 rounded-lg">
-                                        💡 {pharma.discountNote}
-                                    </div>
-
-                                    <Button asChild size="sm" className="w-full bg-[#003E7E] hover:bg-[#002a5e] text-white font-bold text-xs h-9">
-                                        <Link href="/marketplace">Check In-Store Stock</Link>
-                                    </Button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-            </main>
+          {/* SEO CGM Comparison Matrix Table */}
+          <div className="bg-sky-50/60 border border-sky-100 rounded-3xl p-6 sm:p-8 overflow-x-auto">
+            <h3 className="font-display font-bold text-slate-900 text-xl mb-4">
+              CGM Sensor Comparison — India Price &amp; Specs (Taxes &amp; Courier Included)
+            </h3>
+            <table className="w-full text-left text-sm text-slate-700 min-w-[640px]">
+              <thead>
+                <tr className="border-b border-sky-200 text-xs uppercase font-bold text-slate-500">
+                  <th className="pb-3 pr-4">Sensor Model</th>
+                  <th className="pb-3 pr-4">Wear Life</th>
+                  <th className="pb-3 pr-4">Monitoring Style</th>
+                  <th className="pb-3 pr-4">Best For</th>
+                  <th className="pb-3 pr-4">All-Inclusive Price</th>
+                  <th className="pb-3 text-right">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-sky-100">
+                {CGM_PRODUCTS.map((cgm) => (
+                  <tr key={cgm.id}>
+                    <td className="py-3.5 pr-4 font-bold text-slate-900">{cgm.name}</td>
+                    <td className="py-3.5 pr-4 font-mono text-xs">{cgm.wearDays} Days</td>
+                    <td className="py-3.5 pr-4 text-xs">{cgm.tagline}</td>
+                    <td className="py-3.5 pr-4 text-xs font-semibold text-sky-700">{cgm.target}</td>
+                    <td className="py-3.5 pr-4 font-mono font-extrabold text-slate-900">
+                      ₹{cgm.price.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3.5 text-right">
+                      <Link
+                        href={`/products/${cgm.id}`}
+                        className="text-sky-600 hover:text-amber-600 font-semibold text-xs inline-flex items-center gap-0.5"
+                      >
+                        View <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-    );
+      </section>
+
+      {/* 2. DEDICATED TYPE 1 (TD1) & TYPE 2 DIABETES CARE */}
+      <section className="py-20 bg-gradient-to-b from-sky-50/70 to-white border-y border-sky-100">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="max-w-3xl mx-auto text-center mb-14">
+            <span className="inline-flex items-center gap-2 bg-white border border-sky-200 text-sky-700 px-4 py-1.5 rounded-full text-xs font-semibold mb-4">
+              Condition-Specific Diabetes Care
+            </span>
+            <h2 className="font-display text-3xl md:text-5xl font-extrabold text-slate-900 mb-4">
+              Dedicated to <span className="text-sky-600">Type 1 (TD1)</span> &amp;{' '}
+              <span className="text-amber-600">Type 2 Diabetes</span>
+            </h2>
+            <p className="text-slate-600 text-lg leading-relaxed">
+              Every diabetes warrior needs reliable access to life-critical devices and cold-chain
+              insulin therapy without running across multiple pharmacies.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-8">
+            {/* T1D / TD1 Card */}
+            <article className="bg-white border border-sky-100 rounded-3xl p-7 sm:p-9 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center">
+                    <HeartPulse className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-sky-700">
+                      T1D / TD1 Management
+                    </span>
+                    <h3 className="font-display font-extrabold text-2xl text-slate-900">
+                      Type 1 Diabetes (TD1) Store
+                    </h3>
+                  </div>
+                </div>
+                <p className="text-slate-600 text-base leading-relaxed mb-6">
+                  Round-the-clock insulin dependence demands real-time glucose alerts, reliable basal
+                  &amp; rapid-acting insulins, sterile 4mm needles, Glucagon hypo kits, and 2°C–8°C
+                  travel protection.
+                </p>
+                <ul className="space-y-2.5 mb-8">
+                  {[
+                    'Real-Time CGMs: Libre 2 Plus (₹4,300), iCan i6 (₹3,650), Linx (₹3,200)',
+                    'Basal & Fast Bolus Insulins: Tresiba, Lantus, Fiasp, NovoRapid, Humalog',
+                    'Emergency Glucagon Kit, BD 32G 4mm Needles & FRIO / Godrej Coolers',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-sm text-slate-700">
+                      <CheckCircle2 className="w-4 h-4 text-sky-600 mt-1 shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Link
+                href="/diabetes/type-1"
+                className="inline-flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-6 py-3.5 rounded-full text-sm font-semibold"
+              >
+                Explore Type 1 (TD1) Essentials <ArrowRight className="w-4 h-4" />
+              </Link>
+            </article>
+
+            {/* T2D Card */}
+            <article className="bg-white border border-sky-100 rounded-3xl p-7 sm:p-9 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center">
+                    <Pill className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-700">
+                      T2D Glycemic Control
+                    </span>
+                    <h3 className="font-display font-extrabold text-2xl text-slate-900">
+                      Type 2 Diabetes Care Store
+                    </h3>
+                  </div>
+                </div>
+                <p className="text-slate-600 text-base leading-relaxed mb-6">
+                  Combine metabolic spike insights from 14–15 day CGMs with trusted Type 2 oral
+                  therapies, SGLT2 cardio-renal protectors, oral GLP-1, and premix/basal insulins.
+                </p>
+                <ul className="space-y-2.5 mb-8">
+                  {[
+                    'FreeStyle Libre 14-Day (₹3,000) & Sinocare iCan i6 for meal spike tracking',
+                    'Oral Type 2 Therapies: Rybelsus 7mg, Jardiance 10mg, Forxiga, Glycomet-GP',
+                    'Basal & Premix Pens: Toujeo, Lantus, Ryzodeg 70/30 + Accu-Chek Strips',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-sm text-slate-700">
+                      <CheckCircle2 className="w-4 h-4 text-amber-500 mt-1 shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Link
+                href="/diabetes/type-2"
+                className="inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white px-6 py-3.5 rounded-full text-sm font-semibold"
+              >
+                Explore Type 2 Care Catalog <ArrowRight className="w-4 h-4" />
+              </Link>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. INSULINS & ALL DIABETES MEDICINES PREVIEW */}
+      <section className="py-20 bg-white">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 bg-sky-50 border border-sky-200 text-sky-700 px-4 py-1.5 rounded-full text-xs font-semibold mb-4">
+                <Snowflake className="w-4 h-4 text-sky-600" />
+                Complete Diabetes Pharmacy &amp; Supplies
+              </span>
+              <h2 className="font-display text-3xl md:text-5xl font-extrabold text-slate-900">
+                Insulins, Oral Care &amp; Coolers
+              </h2>
+              <p className="text-slate-600 mt-3 text-lg">
+                Everything needed for uninterrupted daily insulin therapy and glycemic control across
+                India.
+              </p>
+            </div>
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center gap-2 text-sky-700 hover:text-amber-600 font-semibold text-sm whitespace-nowrap"
+            >
+              View Full Store Catalog ({CGM_PRODUCTS.length + INSULIN_AND_MEDICINE_PRODUCTS.length} Products){' '}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {INSULIN_AND_MEDICINE_PRODUCTS.slice(0, 6).map((prod) => (
+              <ProductCard key={prod.id} product={prod} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. COLD-CHAIN & ALL-INDIA DISPATCH BANNER (Matches AVI India Deep Sky Banner) */}
+      <section className="py-16 bg-white">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="bg-gradient-to-br from-sky-600 via-sky-700 to-[#0B2A4A] rounded-[2rem] p-7 sm:p-10 md:p-14 text-white shadow-xl shadow-sky-900/15 relative overflow-hidden">
+            <div className="absolute inset-0 bg-grid-white opacity-20 pointer-events-none" />
+            <div className="relative z-10 grid lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-8 space-y-4">
+                <div className="inline-flex items-center gap-2 bg-amber-400/20 border border-amber-300/40 text-amber-200 px-4 py-1.5 rounded-full text-xs font-semibold">
+                  <Truck className="w-4 h-4" />
+                  4–5 Working Days All-India Dispatch · Hyderabad &amp; Vizag Express
+                </div>
+                <h2 className="font-display text-3xl md:text-4xl font-extrabold leading-tight">
+                  Cold-Chain Verified Insulin &amp; Authentic Sealed CGM Sensors.
+                </h2>
+                <p className="text-sky-50 text-base sm:text-lg leading-relaxed max-w-2xl">
+                  Orders placed Monday through Saturday ship promptly to Telangana (Hyderabad), Andhra
+                  Pradesh (Visakhapatnam, Vijayawada), and every PIN code in India—with taxes,
+                  cold-pack protection, and delivery already included.
+                </p>
+              </div>
+              <div className="lg:col-span-4 flex flex-col gap-3">
+                <Link
+                  href="/marketplace"
+                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-6 py-3.5 rounded-full font-bold text-sm text-center shadow-lg"
+                >
+                  Open Diabetes Store
+                </Link>
+                <Link
+                  href="/contact"
+                  className="bg-white/15 hover:bg-white/25 border border-white/30 text-white px-6 py-3.5 rounded-full font-semibold text-sm text-center"
+                >
+                  Bulk Clinic / Support Inquiry
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. FAQ SECTION */}
+      <section className="py-20 bg-sky-50/50 border-t border-sky-100">
+        <div className="container mx-auto px-4 sm:px-6 max-w-4xl">
+          <div className="text-center mb-12">
+            <span className="text-xs font-semibold uppercase tracking-wider text-amber-600">
+              Diabetes &amp; CGM Store FAQ
+            </span>
+            <h2 className="font-display text-3xl md:text-4xl font-extrabold text-slate-900 mt-2">
+              Frequently Asked Questions
+            </h2>
+          </div>
+
+          <div className="space-y-4">
+            {DIABETES_STORE_FAQS.map((item) => (
+              <div
+                key={item.q}
+                className="bg-white border border-sky-100 rounded-2xl p-6 md:p-7 shadow-xs"
+              >
+                <h3 className="font-bold text-slate-900 text-lg mb-2">{item.q}</h3>
+                <p className="text-slate-600 text-base leading-relaxed">{item.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 }

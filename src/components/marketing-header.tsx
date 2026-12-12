@@ -1,129 +1,108 @@
-"use client"
+'use client';
 
-import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { Activity, Globe, Store } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { usePathname } from "next/navigation";
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Menu, X, ShoppingBag, Activity } from 'lucide-react';
+import { useCart } from '@/context/CartContext';
+
+const NAV_LINKS = [
+  { name: 'Shop All', href: '/marketplace' },
+  { name: 'Type 1 (TD1)', href: '/diabetes/type-1' },
+  { name: 'Type 2 Care', href: '/diabetes/type-2' },
+  { name: 'About', href: '/about' },
+  { name: 'Contact', href: '/contact' },
+] as const;
 
 export function MarketingHeader() {
-    const { data: session } = useSession();
-    const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const { totalItems, openCart } = useCart();
 
-    if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/pharmacy-portal")) {
-        return null;
-    }
-
-    return (
-        <>
-            {/* 1. TOP UTILITY BAR */}
-            <div className="bg-white border-b border-slate-200 py-2 hidden lg:block">
-                <div className="container mx-auto px-6 lg:px-8 flex justify-between items-center text-xs font-bold text-slate-600">
-                    <div className="flex items-center gap-4 text-[11px] text-slate-500">
-                        <span className="flex items-center gap-1 text-emerald-700 font-bold">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                            India&apos;s Biggest Diabetes Platform
-                        </span>
-                        <span>•</span>
-                        <span>Verified Chemist &amp; DCA Compliant Network</span>
-                    </div>
-
-                    <div className="flex gap-6 uppercase tracking-tight items-center">
-                        <Link href="/about" className="hover:text-[#003E7E] transition-colors">Our Mission</Link>
-                        <Link href="/library" className="hover:text-[#003E7E] transition-colors">Diabetes Guides</Link>
-                        <Link href="/resources" className="hover:text-[#003E7E] transition-colors">Clinical Tools</Link>
-                        <Link href="/contact" className="hover:text-[#003E7E] transition-colors">Help &amp; Grievance</Link>
-                        <Link href="/pharmacy-portal" className="text-[#003E7E] hover:text-[#009CDF] transition-colors flex items-center gap-1">
-                            <Store className="h-3.5 w-3.5" /> Chemist Portal
-                        </Link>
-
-                        <DropdownMenu>
-                            <DropdownMenuTrigger className="flex gap-1.5 items-center text-[#E31C79] cursor-pointer outline-none font-bold">
-                                <Globe className="h-3.5 w-3.5" />
-                                <span>Language (EN/TE/HI)</span>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent className="w-48 p-2">
-                                {["English", "తెలుగు (Telugu)", "हिंदी (Hindi)", "ಕನ್ನಡ (Kannada)", "தமிழ் (Tamil)", "मराठी (Marathi)"].map(lang => (
-                                    <DropdownMenuItem
-                                        key={lang}
-                                        className="text-xs cursor-pointer hover:bg-blue-50 hover:text-[#003E7E]"
-                                    >
-                                        {lang}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </div>
+  return (
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-sky-100 py-3.5 shadow-sm shadow-sky-900/5">
+      <div className="container mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
+        {/* Brand */}
+        <Link href="/" className="flex items-center gap-3" aria-label="Insulin Inside home">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 via-sky-600 to-amber-500 flex items-center justify-center text-white shadow-sm shadow-sky-500/20">
+            <Activity className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-none">
+                Insulin Inside
+              </span>
+              <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full hidden sm:inline-block">
+                Diabetes Store
+              </span>
             </div>
+            <span className="font-mono text-[11px] tracking-wider text-slate-500 leading-none mt-1 hidden sm:block">
+              CGM · INSULIN · T1D / TD1 · T2D
+            </span>
+          </div>
+        </Link>
 
-            {/* 2. MAIN HEADER */}
-            <header className="bg-white py-4 px-6 lg:px-8 border-b-4 border-[#003E7E] sticky top-0 z-50 shadow-sm">
-                <div className="container mx-auto flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-3">
-                        <div className="h-11 w-11 bg-[#003E7E] rounded-2xl flex items-center justify-center text-white font-black shadow-md">
-                            <Activity className="h-6 w-6" />
-                        </div>
-                        <div className="flex flex-col leading-none">
-                            <span className="text-2xl font-black text-[#003E7E] tracking-tighter">Insulin<span className="text-[#009CDF]">Inside</span></span>
-                            <span className="text-[10px] font-bold text-[#003E7E] uppercase tracking-wider mt-0.5">India&apos;s Biggest Diabetes Platform</span>
-                        </div>
-                    </Link>
+        {/* Desktop Nav */}
+        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
+          {NAV_LINKS.map((link) => {
+            const isActive = pathname === link.href || pathname?.startsWith(`${link.href}/`);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`text-sm font-semibold pb-0.5 border-b-2 ${
+                  isActive
+                    ? 'text-sky-700 border-sky-600'
+                    : 'text-slate-600 border-transparent hover:text-sky-700 hover:border-amber-400'
+                }`}
+              >
+                {link.name}
+              </Link>
+            );
+          })}
+        </nav>
 
-                    {/* Desktop Navigation */}
-                    <nav className="hidden xl:flex gap-7 font-bold text-slate-800 text-xs tracking-wide">
-                        <Link href="/dashboard" className="hover:text-[#009CDF] py-2 transition-colors">MY TRACKER</Link>
-                        <Link href="/marketplace" className="hover:text-[#009CDF] py-2 text-[#003E7E] font-black transition-colors flex items-center gap-1">
-                            <Store className="h-3.5 w-3.5 text-[#E31C79]" /> FIND MEDICINE
-                        </Link>
-                        <Link href="/pharmacy-portal" className="hover:text-[#009CDF] py-2 transition-colors">FOR CHEMISTS</Link>
-                        <Link href="/library" className="hover:text-[#009CDF] py-2 transition-colors">LIBRARY</Link>
-                        <Link href="/resources" className="hover:text-[#009CDF] py-2 transition-colors">RESOURCES</Link>
-                        <Link href="/community" className="hover:text-[#009CDF] py-2 transition-colors">COMMUNITY</Link>
-                    </nav>
+        {/* Actions */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={openCart}
+            className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-full text-xs sm:text-sm font-semibold shadow-sm shadow-sky-600/20 cursor-pointer"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>Cart ({totalItems})</span>
+          </button>
 
-                    {/* CTAs / User Auth */}
-                    <div className="flex items-center gap-3">
-                        <Button className="hidden sm:flex rounded-xl border-2 border-[#003E7E] text-[#003E7E] bg-transparent hover:bg-blue-50 font-bold px-4 h-9 text-xs" asChild>
-                            <Link href="/marketplace">Check Chemist Stock</Link>
-                        </Button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Toggle Menu"
+            className="lg:hidden h-9 w-9 rounded-xl border border-sky-200 bg-sky-50 text-slate-700 flex items-center justify-center cursor-pointer"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
 
-                        {session ? (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-                                        <Avatar className="h-9 w-9">
-                                            <AvatarImage src={session.user?.image || ""} />
-                                            <AvatarFallback className="bg-[#003E7E] text-white font-bold text-xs">
-                                                {session.user?.name?.charAt(0) || "U"}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem asChild>
-                                        <Link href="/dashboard">Dashboard</Link>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem asChild>
-                                        <Link href="/marketplace">Find Medicine</Link>
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        ) : (
-                            <Button className="rounded-xl bg-[#003E7E] hover:bg-[#002a5e] text-white font-bold px-5 h-9 text-xs shadow-md" asChild>
-                                <Link href="/dashboard">Open Tracker</Link>
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            </header>
-        </>
-    );
+      {/* Mobile Dropdown */}
+      {mobileOpen && (
+        <div className="lg:hidden border-t border-sky-100 bg-white px-4 py-4 space-y-2">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={() => setMobileOpen(false)}
+              className={`block px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
+                pathname === link.href
+                  ? 'bg-sky-50 text-sky-700'
+                  : 'text-slate-700 hover:bg-sky-50'
+              }`}
+            >
+              {link.name}
+            </Link>
+          ))}
+        </div>
+      )}
+    </header>
+  );
 }

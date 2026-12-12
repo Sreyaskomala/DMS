@@ -1,19 +1,13 @@
-"use client"
+'use client';
 
-import { SessionProvider } from "next-auth/react"
-import { ThemeProvider } from "@/components/theme-provider"
+import { CartProvider } from '@/context/CartContext';
+import { CartDrawer } from '@/components/cart-drawer';
 
 export function Providers({ children }: { children: React.ReactNode }) {
-    return (
-        <SessionProvider>
-            <ThemeProvider
-                attribute="class"
-                defaultTheme="light"
-                enableSystem
-                disableTransitionOnChange
-            >
-                {children}
-            </ThemeProvider>
-        </SessionProvider>
-    )
+  return (
+    <CartProvider>
+      {children}
+      <CartDrawer />
+    </CartProvider>
+  );
 }
