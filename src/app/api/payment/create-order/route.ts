@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ALL_STORE_PRODUCTS } from '@/lib/store-catalog';
+import { getPublicCatalogProducts } from '@/lib/inventory-store';
 
 const createOrderSchema = z.object({
   items: z
@@ -26,11 +26,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const catalog = await getPublicCatalogProducts();
     let amountInr = 0;
     const lineItems = parsed.data.items.map((reqItem) => {
-      const product = ALL_STORE_PRODUCTS.find((p) => p.id === reqItem.id);
+      const product = catalog.find((p) => p.id === reqItem.id);
       if (!product) {
         throw new Error(`Unknown product: ${reqItem.id}`);
+      }
+      if ((product.stockQty ?? 0) < reqItem.quantity) {
+        throw new Error(
+          product.stockQty <= 0
+            ? `${product.name} is currently out of stock.`
+            : `Only ${product.stockQty} unit(s) left for ${product.name}.`
+        );
       }
       const lineTotal = product.price * reqItem.quantity;
       amountInr += lineTotal;

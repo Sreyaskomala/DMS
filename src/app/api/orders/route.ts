@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ALL_STORE_PRODUCTS } from '@/lib/store-catalog';
+import { getPublicCatalogProducts, recordStoreOrder } from '@/lib/inventory-store';
 
 const orderSchema = z.object({
   customerName: z.string().min(2),
@@ -34,10 +34,18 @@ export async function POST(request: Request) {
       );
     }
 
+    const catalog = await getPublicCatalogProducts();
     const lineItems = parsed.data.items.map((reqItem) => {
-      const product = ALL_STORE_PRODUCTS.find((p) => p.id === reqItem.id);
+      const product = catalog.find((p) => p.id === reqItem.id);
       if (!product) {
         throw new Error(`Unknown product: ${reqItem.id}`);
+      }
+      if ((product.stockQty ?? 0) < reqItem.quantity) {
+        throw new Error(
+          product.stockQty <= 0
+            ? `${product.name} is currently out of stock.`
+            : `Only ${product.stockQty} unit(s) left for ${product.name}.`
+        );
       }
       return {
         id: product.id,
@@ -50,6 +58,31 @@ export async function POST(request: Request) {
 
     const totalAmount = lineItems.reduce((sum, line) => sum + line.lineTotal, 0);
     const orderId = `II-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+
+    const paymentStatus =
+      parsed.data.paymentMethod === 'upi' ? 'UPI_PAYMENT_SUBMITTED' : 'PAY_ON_DELIVERY';
+    const paymentMethodLabel =
+      parsed.data.paymentMethod === 'upi'
+        ? 'UPI Transfer (GPay / PhonePe / Paytm)'
+        : 'Cash / UPI on Delivery';
+
+    await recordStoreOrder({
+      orderId,
+      customerName: parsed.data.customerName,
+      mobile: parsed.data.mobile,
+      address: parsed.data.address,
+      cityState: parsed.data.cityState,
+      pincode: parsed.data.pincode,
+      email: parsed.data.email || undefined,
+      rxNote: parsed.data.rxNote || undefined,
+      paymentMethod: paymentMethodLabel,
+      paymentStatus,
+      paymentReference: parsed.data.upiTxnRef?.trim() || undefined,
+      fulfillmentStatus: 'NEW',
+      totalAmount,
+      items: lineItems,
+      createdAt: new Date().toISOString(),
+    });
 
     // Forward order payload to configured Google Sheet or Webhook if present
     const webhookUrl = process.env.ORDER_WEBHOOK_URL;
@@ -67,15 +100,11 @@ export async function POST(request: Request) {
       }).catch(() => {});
     }
 
-    const paymentStatus =
-      parsed.data.paymentMethod === 'upi' ? 'UPI_PAYMENT_SUBMITTED' : 'PAY_ON_DELIVERY';
-
     return NextResponse.json({
       success: true,
       orderId,
       paymentStatus,
-      paymentMethod:
-        parsed.data.paymentMethod === 'upi' ? 'UPI Transfer (GPay / PhonePe / Paytm)' : 'Cash / UPI on Delivery',
+      paymentMethod: paymentMethodLabel,
       paymentReference: parsed.data.upiTxnRef?.trim() || undefined,
       totalAmount,
       items: lineItems,

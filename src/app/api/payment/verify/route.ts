@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ALL_STORE_PRODUCTS } from '@/lib/store-catalog';
+import { getPublicCatalogProducts, recordStoreOrder } from '@/lib/inventory-store';
 
 const verifySchema = z.object({
   razorpay_order_id: z.string().min(3),
@@ -56,8 +56,9 @@ export async function POST(request: Request) {
       );
     }
 
+    const catalog = await getPublicCatalogProducts();
     const lineItems = parsed.data.items.map((reqItem) => {
-      const product = ALL_STORE_PRODUCTS.find((p) => p.id === reqItem.id);
+      const product = catalog.find((p) => p.id === reqItem.id);
       if (!product) {
         throw new Error(`Unknown product: ${reqItem.id}`);
       }
@@ -72,6 +73,24 @@ export async function POST(request: Request) {
 
     const totalAmount = lineItems.reduce((sum, line) => sum + line.lineTotal, 0);
     const orderId = `II-${Date.now().toString().slice(-6)}-${razorpay_payment_id.slice(-4).toUpperCase()}`;
+
+    await recordStoreOrder({
+      orderId,
+      customerName: parsed.data.customerName,
+      mobile: parsed.data.mobile,
+      address: parsed.data.address,
+      cityState: parsed.data.cityState,
+      pincode: parsed.data.pincode,
+      email: parsed.data.email || undefined,
+      rxNote: parsed.data.rxNote || undefined,
+      paymentMethod: 'Razorpay Online (UPI / Card / NetBanking)',
+      paymentStatus: 'PAID',
+      paymentReference: razorpay_payment_id,
+      fulfillmentStatus: 'NEW',
+      totalAmount,
+      items: lineItems,
+      createdAt: new Date().toISOString(),
+    });
 
     return NextResponse.json({
       success: true,

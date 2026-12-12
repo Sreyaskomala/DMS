@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { StoreClient } from './_components/store-client';
 import { ALL_STORE_PRODUCTS, SITE_URL } from '@/lib/store-catalog';
+import { getPublicCatalogProducts } from '@/lib/inventory-store';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Shop CGMs, Insulins & Diabetes Medicines Online India',
@@ -46,7 +49,10 @@ export default async function MarketplacePage({
 }: {
   searchParams: Promise<{ category?: string; q?: string }>;
 }) {
-  const params = await searchParams;
+  const [params, liveProducts] = await Promise.all([
+    searchParams,
+    getPublicCatalogProducts(),
+  ]);
 
   return (
     <>
@@ -54,7 +60,11 @@ export default async function MarketplacePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_LIST_SCHEMA) }}
       />
-      <StoreClient initialCategory={params.category || 'All'} initialQuery={params.q || ''} />
+      <StoreClient
+        initialCategory={params.category || 'All'}
+        initialQuery={params.q || ''}
+        products={liveProducts}
+      />
     </>
   );
 }

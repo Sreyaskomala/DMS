@@ -127,6 +127,11 @@ export function SiteFooter() {
                   Order &amp; Prescription Help
                 </Link>
               </li>
+              <li>
+                <Link href="/login" className="hover:text-amber-300">
+                  Login · Order Tracker · Admin
+                </Link>
+              </li>
               <li className="text-slate-400 text-xs pt-1">
                 Priority Dispatch: Hyderabad (Telangana), Vizag &amp; Vijayawada (AP), &amp; All India
               </li>

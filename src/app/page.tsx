@@ -10,12 +10,14 @@ import {
   Truck,
 } from 'lucide-react';
 import {
-  CGM_PRODUCTS,
   DIABETES_STORE_FAQS,
   SITE_URL,
 } from '@/lib/store-catalog';
+import { getPublicCatalogProducts } from '@/lib/inventory-store';
 import { ProductCard } from '@/components/product-card';
 import { StorefrontCatalog } from '@/components/storefront-catalog';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Insulin Inside | Buy CGM Sensors, Insulin & Diabetes Medicines Online India',
@@ -24,37 +26,40 @@ export const metadata: Metadata = {
   alternates: { canonical: SITE_URL },
 };
 
-const HOME_JSON_LD = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'FAQPage',
-      mainEntity: DIABETES_STORE_FAQS.map((f) => ({
-        '@type': 'Question',
-        name: f.q,
-        acceptedAnswer: { '@type': 'Answer', text: f.a },
-      })),
-    },
-    ...CGM_PRODUCTS.map((p) => ({
-      '@type': 'Product',
-      name: p.name,
-      image: `${SITE_URL}${p.image}`,
-      brand: { '@type': 'Brand', name: p.brand },
-      description: p.description,
-      sku: p.id,
-      url: `${SITE_URL}/products/${p.id}`,
-      offers: {
-        '@type': 'Offer',
-        priceCurrency: 'INR',
-        price: p.price,
-        availability: 'https://schema.org/InStock',
-        url: `${SITE_URL}/products/${p.id}`,
-      },
-    })),
-  ],
-};
+export default async function Home() {
+  const liveProducts = await getPublicCatalogProducts();
+  const cgmList = liveProducts.filter((p) => p.category === 'CGM Sensors').slice(0, 4);
 
-export default function Home() {
+  const HOME_JSON_LD = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'FAQPage',
+        mainEntity: DIABETES_STORE_FAQS.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+      ...cgmList.map((p) => ({
+        '@type': 'Product',
+        name: p.name,
+        image: p.image.startsWith('http') ? p.image : `${SITE_URL}${p.image}`,
+        brand: { '@type': 'Brand', name: p.brand },
+        description: p.description,
+        sku: p.id,
+        url: `${SITE_URL}/products/${p.id}`,
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'INR',
+          price: p.price,
+          availability: p.stockQty > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+          url: `${SITE_URL}/products/${p.id}`,
+        },
+      })),
+    ],
+  };
+
   return (
     <div className="bg-transparent">
       <script
@@ -132,7 +137,7 @@ export default function Home() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3">
-                {CGM_PRODUCTS.map((cgm) => (
+                {cgmList.map((cgm) => (
                   <Link
                     key={cgm.id}
                     href={`/products/${cgm.id}`}
@@ -173,7 +178,7 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {CGM_PRODUCTS.map((cgm) => (
+            {cgmList.map((cgm) => (
               <ProductCard key={cgm.id} product={cgm} />
             ))}
           </div>
@@ -208,7 +213,7 @@ export default function Home() {
             </div>
           </div>
 
-          <StorefrontCatalog />
+          <StorefrontCatalog products={liveProducts} />
         </div>
       </section>
 
@@ -230,7 +235,7 @@ export default function Home() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-sky-100">
-                {CGM_PRODUCTS.map((cgm) => (
+                {cgmList.map((cgm) => (
                   <tr key={cgm.id}>
                     <td className="py-3.5 pr-4 font-bold text-slate-900">{cgm.name}</td>
                     <td className="py-3.5 pr-4 font-mono text-xs">{cgm.wearDays} Days</td>

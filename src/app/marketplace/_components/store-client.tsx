@@ -2,14 +2,17 @@
 
 import Link from 'next/link';
 import { Truck, Snowflake, ShieldCheck } from 'lucide-react';
+import type { StoreProduct } from '@/lib/store-catalog';
 import { StorefrontCatalog } from '@/components/storefront-catalog';
 
 export function StoreClient({
   initialCategory = 'All',
   initialQuery = '',
+  products,
 }: {
   initialCategory?: string;
   initialQuery?: string;
+  products?: StoreProduct[];
 }) {
   return (
     <div className="min-h-screen pt-8 pb-20">
@@ -38,7 +41,11 @@ export function StoreClient({
           </div>
         </header>
 
-        <StorefrontCatalog initialCategory={initialCategory} initialQuery={initialQuery} />
+        <StorefrontCatalog
+          initialCategory={initialCategory}
+          initialQuery={initialQuery}
+          products={products}
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-sky-100 text-xs font-semibold">
           <span className="text-slate-500">Need condition-specific picks?</span>

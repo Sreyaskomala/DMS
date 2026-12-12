@@ -59,8 +59,8 @@ export function CartDrawer() {
                 key={product.id}
                 className="bg-sky-50/50 border border-sky-100 rounded-2xl p-3.5 flex items-center gap-3"
               >
-                <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-white border border-sky-100 shrink-0">
-                  <Image src={product.image} alt={product.name} fill className="object-cover" sizes="64px" />
+                <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-white border border-sky-100 shrink-0 p-1">
+                  <Image src={product.image} alt={product.name} fill className="object-contain" sizes="64px" />
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-1">

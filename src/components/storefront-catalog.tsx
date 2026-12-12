@@ -6,6 +6,7 @@ import {
   ALL_STORE_PRODUCTS,
   type StoreCategory,
   type DiabetesTarget,
+  type StoreProduct,
 } from '@/lib/store-catalog';
 import { ProductCard } from '@/components/product-card';
 
@@ -29,10 +30,14 @@ type SortOrder = 'featured' | 'price-asc' | 'price-desc';
 export function StorefrontCatalog({
   initialCategory = 'All',
   initialQuery = '',
+  products: propProducts,
 }: {
   initialCategory?: string;
   initialQuery?: string;
+  products?: StoreProduct[];
 }) {
+  const sourceProducts = propProducts ?? ALL_STORE_PRODUCTS;
+
   const validCat = CATEGORIES.includes(initialCategory as StoreCategory)
     ? (initialCategory as 'All' | StoreCategory)
     : 'All';
@@ -44,7 +49,8 @@ export function StorefrontCatalog({
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = ALL_STORE_PRODUCTS.filter((p) => {
+    const list = sourceProducts.filter((p) => {
+      if (p.listed === false) return false;
       const catOk = selectedCategory === 'All' || p.category === selectedCategory;
       const targetOk =
         selectedTarget === 'All' ||
@@ -54,6 +60,7 @@ export function StorefrontCatalog({
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
+        p.composition.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
         p.tagline.toLowerCase().includes(q) ||
         p.seoKeywords.some((k) => k.toLowerCase().includes(q));
@@ -67,19 +74,19 @@ export function StorefrontCatalog({
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [query, selectedCategory, selectedTarget, sortBy]);
+  }, [sourceProducts, query, selectedCategory, selectedTarget, sortBy]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: ALL_STORE_PRODUCTS.length };
+    const visible = sourceProducts.filter((p) => p.listed !== false);
+    const counts: Record<string, number> = { All: visible.length };
     for (const cat of CATEGORIES.slice(1)) {
-      counts[cat] = ALL_STORE_PRODUCTS.filter((p) => p.category === cat).length;
+      counts[cat] = visible.filter((p) => p.category === cat).length;
     }
     return counts;
-  }, []);
+  }, [sourceProducts]);
 
   return (
     <div className="space-y-6">
-      {/* Compact Store Toolbar */}
       <div className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
           <div className="lg:col-span-5 relative">
@@ -88,7 +95,7 @@ export function StorefrontCatalog({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search CGM, Libre 2 Plus, Lantus, Rybelsus, Needles..."
+              placeholder="Search CGM, Libre 2 Plus, salt, Lantus, Rybelsus..."
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-sm text-slate-900 outline-none focus:border-sky-500 focus:bg-white"
             />
           </div>
@@ -124,7 +131,6 @@ export function StorefrontCatalog({
           </div>
         </div>
 
-        {/* Category Tabs */}
         <div className="flex flex-wrap gap-2 pt-3 border-t border-sky-100">
           {CATEGORIES.map((cat) => (
             <button
@@ -143,7 +149,6 @@ export function StorefrontCatalog({
         </div>
       </div>
 
-      {/* Product Grid */}
       {filteredProducts.length === 0 ? (
         <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center space-y-3">
           <p className="text-base font-bold text-slate-900">No products match &ldquo;{query}&rdquo;</p>
@@ -156,7 +161,7 @@ export function StorefrontCatalog({
             }}
             className="text-xs font-semibold text-white bg-sky-600 px-5 py-2.5 rounded-full cursor-pointer"
           >
-            Show All {ALL_STORE_PRODUCTS.length} Products
+            Show All Products
           </button>
         </div>
       ) : (

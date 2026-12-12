@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import { DormantNotice } from '@/components/dormant-notice';
+import { LoginView } from '@/components/login-view';
 
 export const metadata: Metadata = {
-  title: 'Partner Login (Dormant)',
+  title: 'Login & Order Tracker',
+  description: 'Sign in to Insulin Inside Admin Inventory Portal or track your diabetes care order.',
   robots: { index: false, follow: false },
 };
 
 export default function LoginPage() {
-  return <DormantNotice moduleName="Account & Partner Login" />;
+  return <LoginView />;
 }

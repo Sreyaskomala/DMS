@@ -88,8 +88,14 @@ export function MarketingHeader() {
           })}
         </nav>
 
-        {/* Cart CTA */}
+        {/* Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/login"
+            className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full border border-sky-200 bg-white hover:bg-sky-50 text-xs font-semibold text-slate-700"
+          >
+            Login / Track
+          </Link>
           <button
             type="button"
             onClick={openCart}
@@ -146,6 +152,13 @@ export function MarketingHeader() {
                 {link.name}
               </Link>
             ))}
+            <Link
+              href="/login"
+              onClick={() => setMobileOpen(false)}
+              className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-sky-50"
+            >
+              Login &amp; Track Order
+            </Link>
             <Link
               href="/checkout"
               onClick={() => setMobileOpen(false)}
