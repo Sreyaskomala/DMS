@@ -10,6 +10,8 @@ const orderSchema = z.object({
   mobile: z.string().min(10),
   email: z.string().email().optional().or(z.literal('')),
   rxNote: z.string().optional(),
+  paymentMethod: z.enum(['upi', 'cod']).optional().default('cod'),
+  upiTxnRef: z.string().optional(),
   items: z
     .array(
       z.object({
@@ -65,9 +67,16 @@ export async function POST(request: Request) {
       }).catch(() => {});
     }
 
+    const paymentStatus =
+      parsed.data.paymentMethod === 'upi' ? 'UPI_PAYMENT_SUBMITTED' : 'PAY_ON_DELIVERY';
+
     return NextResponse.json({
       success: true,
       orderId,
+      paymentStatus,
+      paymentMethod:
+        parsed.data.paymentMethod === 'upi' ? 'UPI Transfer (GPay / PhonePe / Paytm)' : 'Cash / UPI on Delivery',
+      paymentReference: parsed.data.upiTxnRef?.trim() || undefined,
       totalAmount,
       items: lineItems,
     });

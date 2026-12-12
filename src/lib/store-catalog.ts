@@ -26,6 +26,7 @@ export interface StoreProduct {
   coldChain: boolean;
   badge?: string;
   wearDays?: number;
+  image: string;
   seoKeywords: string[];
 }
 
@@ -52,6 +53,7 @@ export const CGM_PRODUCTS: StoreProduct[] = [
     coldChain: false,
     badge: 'Most Advanced 15-Day CGM',
     wearDays: 15,
+    image: '/store/cgm-libre2.jpg',
     seoKeywords: [
       'FreeStyle Libre 2 Plus price in India',
       'Abbott Libre 2 Plus CGM sensor India',
@@ -81,6 +83,7 @@ export const CGM_PRODUCTS: StoreProduct[] = [
     coldChain: false,
     badge: '15-Day Real-Time CGM',
     wearDays: 15,
+    image: '/store/cgm-ican-i6.jpg',
     seoKeywords: [
       'Sinocare iCan i6 CGM price India',
       'Sinocare CGM sensor online India',
@@ -109,6 +112,7 @@ export const CGM_PRODUCTS: StoreProduct[] = [
     coldChain: false,
     badge: 'Best Value Real-Time CGM',
     wearDays: 15,
+    image: '/store/cgm-linx.jpg',
     seoKeywords: [
       'Linx CGM sensor price India',
       'Vitatok CGM sensor buy online',
@@ -137,6 +141,7 @@ export const CGM_PRODUCTS: StoreProduct[] = [
     coldChain: false,
     badge: 'Best Seller · Save 38%',
     wearDays: 14,
+    image: '/store/cgm-libre14.jpg',
     seoKeywords: [
       'FreeStyle Libre price in India',
       'FreeStyle Libre 14 day sensor online',
@@ -168,6 +173,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     prescriptionRequired: true,
     coldChain: true,
     badge: 'Cold-Chain Insured',
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Lantus SoloStar pen price India', 'Insulin Glargine buy online', 'basal insulin TD1'],
   },
   {
@@ -189,6 +195,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     ],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Tresiba FlexTouch price India', 'Insulin Degludec online', 'long acting insulin T1D'],
   },
   {
@@ -206,6 +213,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['U-300 High Concentration', 'Up to 36h Coverage', 'Cold-Chain Transit'],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Toujeo SoloStar price India', 'Glargine U300 insulin online'],
   },
   {
@@ -223,6 +231,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Lower Cost Basal Option', '1-Unit Dose Precision', 'Cold-Chain Packed'],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Basaglar KwikPen price India', 'Glargine biosimilar insulin'],
   },
   // Bolus & Premix Insulins
@@ -242,6 +251,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     prescriptionRequired: true,
     coldChain: true,
     badge: 'Fast Mealtime Bolus',
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['NovoRapid FlexPen price India', 'Insulin Aspart online', 'TD1 bolus insulin'],
   },
   {
@@ -259,6 +269,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Ultra-Rapid 2.5 min Onset', 'Great for Indian Meals', 'Cold-Chain Verified'],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Fiasp FlexTouch price India', 'faster insulin aspart T1D'],
   },
   {
@@ -276,6 +287,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Rapid Bolus Action', 'Light-Touch KwikPen', 'Cold-Chain 2°C–8°C'],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Humalog KwikPen price India', 'Insulin Lispro online'],
   },
   {
@@ -293,6 +305,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['No Resuspension Needed', 'Basal + Bolus in One Pen', 'Cold-Chain Transit'],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/insulin-coldchain.jpg',
     seoKeywords: ['Ryzodeg FlexTouch price India', 'Ryzodeg 70/30 pen online'],
   },
   // Oral Type 2 Diabetes Medicines
@@ -312,6 +325,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     prescriptionRequired: true,
     coldChain: false,
     badge: 'Oral GLP-1 Therapy',
+    image: '/store/oral-diabetes.jpg',
     seoKeywords: ['Rybelsus 7mg price India', 'Oral semaglutide Type 2 diabetes'],
   },
   {
@@ -329,6 +343,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Cardio-Renal Protection', 'Once-Daily Morning Dose', '100% Genuine Batch'],
     prescriptionRequired: true,
     coldChain: false,
+    image: '/store/oral-diabetes.jpg',
     seoKeywords: ['Jardiance 10mg price India', 'Empagliflozin Type 2 diabetes'],
   },
   {
@@ -346,6 +361,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Original AstraZeneca Pack', '14-Day Strip', 'Schedule H Verified'],
     prescriptionRequired: true,
     coldChain: false,
+    image: '/store/oral-diabetes.jpg',
     seoKeywords: ['Forxiga 10mg price India', 'Dapagliflozin online'],
   },
   {
@@ -363,6 +379,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Dual Sustained Action', '15-Tablet Strip', 'Schedule G Verified'],
     prescriptionRequired: true,
     coldChain: false,
+    image: '/store/oral-diabetes.jpg',
     seoKeywords: ['Glycomet GP 2 Forte price', 'Metformin Glimepiride India'],
   },
   // Needles, Strips, Coolers & Hypo Care
@@ -381,6 +398,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Fits All Standard Insulin Pens', '5-Bevel Comfort Tip', 'Full 100-Needle Box'],
     prescriptionRequired: false,
     coldChain: false,
+    image: '/store/needles-strips.jpg',
     seoKeywords: ['BD Ultra Fine 4mm needles price India', 'insulin pen needles 100 box'],
   },
   {
@@ -398,6 +416,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Sealed Fresh Expiry Batch', 'ISO 15197 Accuracy', 'Pan-India Shipping'],
     prescriptionRequired: false,
     coldChain: false,
+    image: '/store/needles-strips.jpg',
     seoKeywords: ['Accu-Chek Active 50 strips price India', 'glucometer test strips'],
   },
   {
@@ -416,6 +435,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     prescriptionRequired: false,
     coldChain: false,
     badge: 'Summer Safe 43°C',
+    image: '/store/cooler-glucagon.jpg',
     seoKeywords: ['Godrej InsuliCool Plus price India', 'portable insulin fridge India'],
   },
   {
@@ -433,6 +453,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['45+ Hours Evaporative Cooling', 'Fits 4–5 Insulin Pens', 'No Ice or Electricity'],
     prescriptionRequired: false,
     coldChain: false,
+    image: '/store/cooler-glucagon.jpg',
     seoKeywords: ['FRIO insulin cooling wallet India', 'insulin travel pouch no ice'],
   },
   {
@@ -450,6 +471,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     highlights: ['Essential for T1D Households & Schools', 'Cold-Chain Insured', 'Schedule H Rx Required'],
     prescriptionRequired: true,
     coldChain: true,
+    image: '/store/cooler-glucagon.jpg',
     seoKeywords: ['Glucagon emergency kit India', 'severe hypoglycemia T1D rescue'],
   },
 ];

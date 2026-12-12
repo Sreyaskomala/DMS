@@ -13,7 +13,7 @@ interface CartContextValue {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (product: StoreProduct, qty?: number) => void;
+  addItem: (product: StoreProduct, qty?: number, openDrawer?: boolean) => void;
   updateQty: (productId: string, qty: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
@@ -66,7 +66,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items]);
 
-  const addItem = (product: StoreProduct, qty = 1) => {
+  const addItem = (product: StoreProduct, qty = 1, openDrawer = true) => {
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
       if (existing) {
@@ -76,7 +76,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, { product, quantity: qty }];
     });
-    setIsOpen(true);
+    if (openDrawer) {
+      setIsOpen(true);
+    }
   };
 
   const updateQty = (productId: string, qty: number) => {

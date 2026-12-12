@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CheckCircle2, Snowflake, FileText, Truck, ShieldCheck } from 'lucide-react';
@@ -157,11 +158,24 @@ export default async function ProductDetailPage({ params }: Props) {
               </div>
             </div>
 
-            {/* Right Assurance Card */}
+            {/* Right Product Photo & Assurance Card */}
             <div className="lg:col-span-5 space-y-5">
-              <div className="bg-white border border-sky-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
-                <h2 className="font-display font-bold text-xl text-slate-900">
-                  Dispatch &amp; Cold-Chain Promise
+              <div className="bg-white border border-sky-100 rounded-3xl p-3 shadow-sm">
+                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-sky-50">
+                  <Image
+                    src={product.image}
+                    alt={product.name}
+                    fill
+                    priority
+                    className="object-cover"
+                    sizes="(max-width: 1024px) 100vw, 40vw"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-white border border-sky-100 rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
+                <h2 className="font-display font-bold text-lg text-slate-900">
+                  Direct Dispatch &amp; Cold-Chain Promise
                 </h2>
 
                 <div className="space-y-4 text-sm text-slate-600">
@@ -170,7 +184,7 @@ export default async function ProductDetailPage({ params }: Props) {
                     <div>
                       <p className="font-bold text-slate-900">4–5 Working Days Across India</p>
                       <p className="text-xs mt-0.5 leading-relaxed">
-                        Orders placed Mon–Sat ship promptly. Fast express lane to Hyderabad
+                        Orders placed Mon–Sat ship promptly. Fast express delivery to Hyderabad
                         (Telangana) and Visakhapatnam / Vijayawada (Andhra Pradesh).
                       </p>
                     </div>
@@ -181,8 +195,7 @@ export default async function ProductDetailPage({ params }: Props) {
                     <div>
                       <p className="font-bold text-slate-900">100% Authentic Sealed Batches</p>
                       <p className="text-xs mt-0.5 leading-relaxed">
-                        Fresh manufacturer batches with GST proforma invoice supplied to your mobile
-                        and email.
+                        Pay online via UPI / Cards or Pay on Delivery — get instant order receipt and fast doorstep dispatch.
                       </p>
                     </div>
                   </div>

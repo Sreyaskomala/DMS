@@ -1,105 +1,144 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
-import { ShoppingBag, CheckCircle2, Snowflake, FileText, ChevronRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ShoppingBag, Snowflake, FileText, Plus, Minus, Zap } from 'lucide-react';
 import type { StoreProduct } from '@/lib/store-catalog';
 import { useCart } from '@/context/CartContext';
 
 export function ProductCard({ product }: { product: StoreProduct }) {
-  const { addItem } = useCart();
-  const savings = product.mrp - product.price;
-  const savingsPct = Math.max(0, Math.round((savings / product.mrp) * 100));
+  const router = useRouter();
+  const { items, addItem, updateQty } = useCart();
+
+  const cartItem = items.find((i) => i.product.id === product.id);
+  const savings = Math.max(0, product.mrp - product.price);
+  const savingsPct = product.mrp > 0 ? Math.round((savings / product.mrp) * 100) : 0;
+
+  const handleBuyNow = () => {
+    if (!cartItem) {
+      addItem(product, 1, false);
+    }
+    router.push('/checkout');
+  };
 
   return (
-    <article className="bg-white border border-sky-100 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+    <article className="bg-white border border-sky-100 hover:border-sky-300 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
       <div>
-        {/* Top Metadata */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-100 px-3 py-1 rounded-full">
-            {product.brand}
-          </span>
-          {product.badge ? (
-            <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-              {product.badge}
-            </span>
-          ) : (
-            <span className="text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-full">
-              {product.target}
-            </span>
-          )}
-        </div>
+        {/* Product Photo */}
+        <Link
+          href={`/products/${product.id}`}
+          className="block relative aspect-[4/3] bg-sky-50 border-b border-sky-100 overflow-hidden"
+        >
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            className="object-cover"
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+          />
 
-        {/* Title & Subtitle */}
-        <Link href={`/products/${product.id}`} className="block group">
-          <h3 className="font-display font-bold text-slate-900 text-lg leading-snug hover:text-sky-700 mb-1.5">
-            {product.name}
-          </h3>
-        </Link>
-        <p className="text-xs font-medium text-sky-700 mb-2">{product.unitLabel}</p>
-        <p className="text-sm text-slate-600 leading-relaxed mb-4">{product.tagline}</p>
-
-        {/* Compliance / Cold Chain tags */}
-        {(product.coldChain || product.prescriptionRequired) && (
-          <div className="flex flex-wrap gap-1.5 mb-4">
-            {product.coldChain && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-md">
-                <Snowflake className="w-3 h-3 text-sky-600" /> 2°C–8°C Cold-Chain
+          <div className="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2 pointer-events-none">
+            {savingsPct > 0 ? (
+              <span className="bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-xs">
+                Save {savingsPct}%
               </span>
+            ) : (
+              <span />
             )}
-            {product.prescriptionRequired && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md">
-                <FileText className="w-3 h-3 text-amber-600" /> Rx Verified
-              </span>
-            )}
-          </div>
-        )}
 
-        {/* Highlights */}
-        <ul className="space-y-1.5 mb-5">
-          {product.highlights.slice(0, 3).map((item) => (
-            <li key={item} className="flex items-start gap-2 text-xs text-slate-700">
-              <CheckCircle2 className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Pricing & CTA */}
-      <div className="pt-4 border-t border-sky-100 space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-display font-extrabold text-2xl text-slate-900">
-                ₹{product.price.toLocaleString('en-IN')}
-              </span>
-              {savings > 0 && (
-                <span className="text-xs text-slate-400 line-through font-mono">
-                  ₹{product.mrp.toLocaleString('en-IN')}
+            <div className="flex flex-col items-end gap-1">
+              {product.coldChain && (
+                <span className="inline-flex items-center gap-1 bg-white/95 text-sky-800 border border-sky-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                  <Snowflake className="w-3 h-3 text-sky-600" /> 2°C–8°C
+                </span>
+              )}
+              {product.prescriptionRequired && (
+                <span className="inline-flex items-center gap-1 bg-white/95 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                  <FileText className="w-3 h-3 text-amber-600" /> Rx
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-emerald-700 font-semibold">
-              All Taxes &amp; Shipping Included · Save {savingsPct}%
-            </p>
           </div>
+        </Link>
+
+        {/* Body */}
+        <div className="p-4 sm:p-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-700">
+              {product.brand}
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-700">In Stock</span>
+          </div>
+
+          <Link href={`/products/${product.id}`} className="block">
+            <h3 className="font-display font-bold text-slate-900 text-base leading-snug hover:text-sky-700 line-clamp-2 min-h-[2.6rem]">
+              {product.name}
+            </h3>
+          </Link>
+
+          <p className="text-xs text-slate-500">{product.unitLabel}</p>
+        </div>
+      </div>
+
+      {/* Price & Direct Store Actions */}
+      <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-2 border-t border-sky-50 space-y-3">
+        <div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-display font-extrabold text-xl text-slate-900">
+              ₹{product.price.toLocaleString('en-IN')}
+            </span>
+            {savings > 0 && (
+              <span className="text-xs text-slate-400 line-through font-mono">
+                ₹{product.mrp.toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500">All taxes &amp; India delivery included</p>
         </div>
 
         <div className="flex items-center gap-2">
+          {cartItem ? (
+            <div className="flex-1 flex items-center justify-between border border-sky-600 bg-sky-50 rounded-xl px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => updateQty(product.id, cartItem.quantity - 1)}
+                aria-label="Decrease quantity"
+                className="w-7 h-7 rounded-lg bg-white border border-sky-200 text-sky-700 hover:bg-sky-600 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <span className="font-mono text-xs font-bold text-sky-900">
+                {cartItem.quantity} in cart
+              </span>
+              <button
+                type="button"
+                onClick={() => updateQty(product.id, cartItem.quantity + 1)}
+                aria-label="Increase quantity"
+                className="w-7 h-7 rounded-lg bg-white border border-sky-200 text-sky-700 hover:bg-sky-600 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => addItem(product, 1, false)}
+              className="flex-1 bg-sky-600 hover:bg-sky-700 text-white py-2.5 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              Add to Cart
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => addItem(product, 1)}
-            className="flex-1 bg-sky-600 hover:bg-sky-700 text-white py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm shadow-sky-600/20 cursor-pointer"
+            onClick={handleBuyNow}
+            className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            Add to Cart
+            <Zap className="w-3.5 h-3.5" />
+            Buy Now
           </button>
-          <Link
-            href={`/products/${product.id}`}
-            className="px-3.5 py-2.5 rounded-full border border-sky-200 hover:border-sky-300 bg-sky-50/70 text-sky-800 text-xs font-semibold inline-flex items-center gap-0.5"
-          >
-            Specs <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </div>
     </article>
