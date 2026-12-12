@@ -112,11 +112,17 @@ export function CheckoutView() {
 
   const [liveStockMap, setLiveStockMap] = useState<Record<string, number>>({});
   const [couponInput, setCouponInput] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(null);
+  const [requestedCoupon, setRequestedCoupon] = useState('');
+  const [couponResult, setCouponResult] = useState<{ code: string; discountAmount: number; key: string } | null>(null);
+  const basketKey = JSON.stringify(items.map(i => [i.product.id, i.quantity, i.product.price]));
+  const couponKey = JSON.stringify([basketKey, requestedCoupon]);
+  const appliedCoupon = couponResult?.key === couponKey ? couponResult : null;
+  const checkingCoupon = Boolean(requestedCoupon && !appliedCoupon);
   const [couponMsg, setCouponMsg] = useState('');
 
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>('online');
-  const [upiModeShown, setUpiModeShown] = useState<{
+  const [upiQuote, setUpiModeShown] = useState<{
+    key: string;
     upiId: string;
     receipt: string;
     amountInr: number;
@@ -156,42 +162,44 @@ export function CheckoutView() {
       .catch(() => {});
   }, []);
 
-  // Revalidate applied coupon whenever cart quantities/items change (C04)
+  // Bind every validation response to the exact basket and entered promotion.
   useEffect(() => {
-    if (!appliedCoupon || items.length === 0) {
-      if (appliedCoupon && items.length === 0) {
-        setAppliedCoupon(null);
-        setCouponMsg('');
-      }
+    if (!requestedCoupon || appliedCoupon) return;
+    if (!items.length) {
+      setRequestedCoupon('');
+      setCouponResult(null);
+      setCouponMsg('');
       return;
     }
-
-    let cancelled = false;
+    const controller = new AbortController();
+    const fail = (message: string) => {
+      setCouponResult(null);
+      setRequestedCoupon('');
+      setCouponMsg(message);
+    };
     fetch('/api/coupons/validate', {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        code: appliedCoupon.code,
+        code: requestedCoupon,
         items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
       }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled) return;
-        if (data.valid && data.code) {
-          setAppliedCoupon({ code: data.code, discountAmount: data.discountAmount });
-          setCouponMsg(data.message);
-        } else {
-          setAppliedCoupon(null);
-          setCouponMsg(data.message || 'Promo code no longer qualifies for current basket.');
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [items, subtotal, appliedCoupon?.code]);
+    }).then(async response => {
+      if (!response.ok) throw new Error('Coupon service unavailable');
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!data.valid || !data.code || !Number.isFinite(data.discountAmount)) {
+        fail(data.message || 'Promo code no longer applies.');
+        return;
+      }
+      setCouponResult({ code: data.code, discountAmount: data.discountAmount, key: couponKey });
+      setCouponMsg(data.message || 'Promotion applied.');
+    }).catch(() => {
+      if (!controller.signal.aborted) fail('Could not verify the promotion. Discount removed. Review the total before paying.');
+    });
+    return () => controller.abort();
+  }, [items, couponKey, requestedCoupon, appliedCoupon]);
 
   const hasRxItems = items.some((i) => i.product.prescriptionRequired);
   const hasColdChain = items.some((i) => i.product.coldChain);
@@ -221,29 +229,15 @@ export function CheckoutView() {
       : deliveryQuote.etaLabel
     : 'Enter a 6-digit PIN for an estimate';
 
-  const handleApplyCoupon = async () => {
+  const paymentKey = JSON.stringify([couponKey, finalPayable, pincode, paymentChoice]);
+  const upiModeShown = upiQuote?.key === paymentKey && !checkingCoupon ? upiQuote : null;
+
+  const handleApplyCoupon = () => {
+    if (!couponInput.trim() || !items.length) return;
+    setUpiModeShown(null);
     setCouponMsg('');
-    if (!couponInput.trim() || items.length === 0) return;
-    try {
-      const res = await fetch('/api/coupons/validate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: couponInput.trim(),
-          items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
-        }),
-      });
-      const data = await res.json();
-      if (data.valid && data.code) {
-        setAppliedCoupon({ code: data.code, discountAmount: data.discountAmount });
-        setCouponMsg(data.message);
-      } else {
-        setAppliedCoupon(null);
-        setCouponMsg(data.message || 'Invalid promo code.');
-      }
-    } catch {
-      setCouponMsg('Could not check coupon right now.');
-    }
+    setCouponResult(null);
+    setRequestedCoupon(couponInput.trim());
   };
 
   const finalizeDirectOrder = async (mode: 'upi' | 'cod', txnRef?: string) => {
@@ -294,6 +288,7 @@ export function CheckoutView() {
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (checkingCoupon || submitting) return;
     setErrorMsg('');
 
     if (items.length === 0) {
@@ -431,7 +426,9 @@ export function CheckoutView() {
         return;
       }
 
+      setUpiTxnRef('');
       setUpiModeShown({
+        key: paymentKey,
         upiId: createData.upiId,
         receipt: createData.receipt,
         amountInr: createData.amountInr,
@@ -444,6 +441,7 @@ export function CheckoutView() {
   };
 
   const handleConfirmDirectUpi = async () => {
+    if (!upiModeShown || submitting || cityPinConflict || stockIssues.length) return;
     setErrorMsg('');
     setSubmitting(true);
     try {
@@ -928,7 +926,7 @@ export function CheckoutView() {
             ) : (
               <button
                 type="submit"
-                disabled={submitting || stockIssues.length > 0}
+                disabled={submitting || checkingCoupon || stockIssues.length > 0}
                 className="w-full py-4 rounded-full bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-white font-bold text-sm sm:text-base shadow-lg shadow-sky-700/20 cursor-pointer"
               >
                 {submitting
@@ -1028,13 +1026,15 @@ export function CheckoutView() {
               />
               <button
                 type="button"
+                disabled={submitting || checkingCoupon}
                 onClick={handleApplyCoupon}
                 className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer"
               >
                 Apply
               </button>
             </div>
-            {couponMsg && (
+            {checkingCoupon && <p role="status">Checking promotion…</p>}
+            {!checkingCoupon && couponMsg && (
               <p
                 className={`text-xs font-semibold ${
                   appliedCoupon ? 'text-emerald-700' : 'text-rose-700'

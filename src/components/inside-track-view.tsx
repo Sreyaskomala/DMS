@@ -22,10 +22,10 @@ interface LogEntry {
   context: 'Fasting' | 'Pre-Meal' | 'Post-Meal' | 'Bedtime' | 'Exercise / Active';
   glucose: number;
   mealNote: string;
-  carbsG: number;
+  carbsG: number | null;
   insulinNote: string;
-  exerciseMins: number;
-  sleepHours: number;
+  exerciseMins: number | null;
+  sleepHours: number | null;
   expenseInr: number;
 }
 
@@ -96,16 +96,20 @@ export function InsideTrackView() {
       context,
       glucose: g,
       mealNote: mealNote.trim() || 'Not noted',
-      carbsG: Math.max(0, Number(carbsG) || 0),
-      insulinNote: insulinNote.trim() || 'Recorded separately',
-      exerciseMins: Math.max(0, Number(exerciseMins) || 0),
-      sleepHours: Math.max(0, Math.min(24, Number(sleepHours) || 0)),
+      carbsG: carbsG === '' ? null : Number(carbsG),
+      insulinNote: insulinNote.trim() || 'Not recorded',
+      exerciseMins: exerciseMins === '' ? null : Number(exerciseMins),
+      sleepHours: sleepHours === '' ? null : Number(sleepHours),
       expenseInr: Math.max(0, Number(expenseInr) || 0),
     };
     const next = [entry, ...logs];
     setLogs(next);
     persistState(next);
     setGlucose('');
+    setCarbsG('');
+    setExerciseMins('');
+    setSleepHours('');
+    setInsulinNote('');
     setMealNote('');
     setExpenseInr('0');
   };
@@ -141,8 +145,8 @@ export function InsideTrackView() {
     const tir = Math.round((logs.filter((l) => l.glucose >= 70 && l.glucose <= 180).length / count) * 100);
     const totalExpense = logs.reduce((acc, l) => acc + l.expenseInr, 0);
 
-    const activeDays = logs.filter((l) => l.exerciseMins >= 20);
-    const inactiveDays = logs.filter((l) => l.exerciseMins < 20);
+    const activeDays = logs.filter((l) => l.exerciseMins != null && l.exerciseMins >= 20);
+    const inactiveDays = logs.filter((l) => l.exerciseMins != null && l.exerciseMins < 20);
     const activeAvg = activeDays.length
       ? Math.round(activeDays.reduce((a, b) => a + b.glucose, 0) / activeDays.length)
       : null;
@@ -289,7 +293,7 @@ export function InsideTrackView() {
               <li className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
                 <strong>Observed Activity Pattern:</strong> Entries with 20+ min activity averaged{' '}
                 <strong>{summary.activeAvg} mg/dL</strong> vs{' '}
-                <strong>{summary.inactiveAvg} mg/dL</strong> on lighter days.
+                <strong>{summary.inactiveAvg} mg/dL</strong> for entries with less than 20 minutes recorded.
               </li>
             ) : (
               <li className="bg-sky-50 border border-sky-100 rounded-xl p-3">
@@ -448,7 +452,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-glucose"
-                min={1}
+                min={1} step="any"
                 type="number"
                 required
                 value={glucose}
@@ -462,6 +466,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-carbs"
+                min={0}
                 type="number"
                 value={carbsG}
                 onChange={(e) => setCarbsG(e.target.value)}
@@ -474,6 +479,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-exercise"
+                min={0}
                 type="number"
                 value={exerciseMins}
                 onChange={(e) => setExerciseMins(e.target.value)}
@@ -512,6 +518,7 @@ export function InsideTrackView() {
               </label>
               <input
                 id="log-sleep"
+                min={0} max={24}
                 type="number"
                 step="0.5"
                 value={sleepHours}
@@ -569,11 +576,12 @@ export function InsideTrackView() {
                 <td className="py-2.5 pr-3">
                   <p className="text-slate-800">{l.mealNote}</p>
                   <p className="text-slate-500">
-                    {l.carbsG}g carbs · {l.insulinNote}
+                    {l.carbsG == null ? 'Carbs not recorded' : l.carbsG + 'g carbs'} · {l.insulinNote}
                   </p>
                 </td>
                 <td className="py-2.5 pr-3 text-slate-600">
-                  {l.exerciseMins} min · {l.sleepHours}h sleep
+                  {l.exerciseMins == null ? 'Activity not recorded' : l.exerciseMins + ' min'} ·{' '}
+                  {l.sleepHours == null ? 'Sleep not recorded' : l.sleepHours + 'h sleep'}
                 </td>
                 <td className="py-2.5 pr-3 font-mono text-slate-700">
                   {l.expenseInr > 0 ? `₹${l.expenseInr}` : '—'}
