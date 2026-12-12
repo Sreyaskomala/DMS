@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         disallow: [
           '/api/',
+          '/admin/',
           '/pharmacy-portal',
           '/partner-portal',
           '/dashboard',
