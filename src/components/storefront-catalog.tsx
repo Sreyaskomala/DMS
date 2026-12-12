@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import {
   ALL_STORE_PRODUCTS,
@@ -27,6 +28,10 @@ const TARGETS: ('All' | DiabetesTarget)[] = [
 
 type SortOrder = 'featured' | 'price-asc' | 'price-desc';
 
+function normalizeToken(value: string): string {
+  return value.toLowerCase().replace(/[\s\-_]+/g, '');
+}
+
 export function StorefrontCatalog({
   initialCategory = 'All',
   initialQuery = '',
@@ -36,19 +41,59 @@ export function StorefrontCatalog({
   initialQuery?: string;
   products?: StoreProduct[];
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchId = useId();
+  const sortId = useId();
+
   const sourceProducts = propProducts ?? ALL_STORE_PRODUCTS;
 
-  const validCat = CATEGORIES.includes(initialCategory as StoreCategory)
-    ? (initialCategory as 'All' | StoreCategory)
+  const urlCatParam = searchParams.get('category') || initialCategory;
+  const urlQueryParam = searchParams.get('q') ?? initialQuery;
+
+  const resolvedUrlCat = CATEGORIES.includes(urlCatParam as StoreCategory)
+    ? (urlCatParam as 'All' | StoreCategory)
     : 'All';
 
-  const [selectedCategory, setSelectedCategory] = useState<'All' | StoreCategory>(validCat);
+  const [selectedCategory, setSelectedCategory] = useState<'All' | StoreCategory>(resolvedUrlCat);
   const [selectedTarget, setSelectedTarget] = useState<'All' | DiabetesTarget>('All');
   const [sortBy, setSortBy] = useState<SortOrder>('featured');
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState(urlQueryParam);
+
+  // Keep state strictly synchronized when URL changes via Header links/search or Back/Forward (F01)
+  useEffect(() => {
+    setSelectedCategory(resolvedUrlCat);
+  }, [resolvedUrlCat]);
+
+  useEffect(() => {
+    setQuery(urlQueryParam);
+  }, [urlQueryParam]);
+
+  const updateMarketplaceUrl = (nextCat: 'All' | StoreCategory, nextQ: string) => {
+    if (pathname !== '/marketplace') return;
+    const params = new URLSearchParams();
+    if (nextCat !== 'All') params.set('category', nextCat);
+    if (nextQ.trim()) params.set('q', nextQ.trim());
+    const qs = params.toString();
+    router.replace(qs ? `/marketplace?${qs}` : '/marketplace', { scroll: false });
+  };
+
+  const handleSelectCategory = (cat: 'All' | StoreCategory) => {
+    setSelectedCategory(cat);
+    updateMarketplaceUrl(cat, query);
+  };
+
+  const handleResetFilters = () => {
+    setSelectedCategory('All');
+    setSelectedTarget('All');
+    setQuery('');
+    updateMarketplaceUrl('All', '');
+  };
 
   const filteredProducts = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const rawQ = query.trim().toLowerCase();
+    const compactQ = normalizeToken(query);
     const list = sourceProducts.filter((p) => {
       if (p.listed === false) return false;
       const catOk = selectedCategory === 'All' || p.category === selectedCategory;
@@ -56,15 +101,22 @@ export function StorefrontCatalog({
         selectedTarget === 'All' ||
         p.target === selectedTarget ||
         p.target === 'Both T1D & T2D';
-      const queryOk =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.composition.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.tagline.toLowerCase().includes(q) ||
-        p.seoKeywords.some((k) => k.toLowerCase().includes(q));
-      return catOk && targetOk && queryOk;
+
+      if (!catOk || !targetOk) return false;
+      if (!rawQ) return true;
+
+      const haystack = [
+        p.name,
+        p.brand,
+        p.composition,
+        p.category,
+        p.tagline,
+        ...p.seoKeywords,
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return haystack.includes(rawQ) || normalizeToken(haystack).includes(compactQ);
     });
 
     if (sortBy === 'price-asc') {
@@ -88,16 +140,26 @@ export function StorefrontCatalog({
   return (
     <div className="space-y-6">
       <div className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-5 relative">
-            <Search className="w-4 h-4 text-sky-600 absolute left-3.5 top-3 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search CGM, Libre 2 Plus, salt, Lantus, Rybelsus..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-sm text-slate-900 outline-none focus:border-sky-500 focus:bg-white"
-            />
+            <label htmlFor={searchId} className="block text-[11px] font-bold text-slate-600 mb-1">
+              Search Medicines &amp; CGMs
+            </label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-sky-600 absolute left-3.5 top-3 pointer-events-none" />
+              <input
+                id={searchId}
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setQuery(next);
+                  updateMarketplaceUrl(selectedCategory, next);
+                }}
+                placeholder="Search Libre 2 Plus, salt, Lantus, Rybelsus..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-sm text-slate-900 outline-none focus:border-sky-500 focus:bg-white"
+              />
+            </div>
           </div>
 
           <div className="lg:col-span-5 flex flex-wrap gap-2">
@@ -108,8 +170,8 @@ export function StorefrontCatalog({
                 onClick={() => setSelectedTarget(target)}
                 className={`px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer ${
                   selectedTarget === target
-                    ? 'bg-amber-500 text-white border-amber-500'
-                    : 'bg-sky-50/70 text-slate-700 border-sky-100 hover:border-amber-300'
+                    ? 'bg-amber-400 text-slate-950 border-amber-500 font-bold'
+                    : 'bg-sky-50/70 text-slate-700 border-sky-200 hover:border-amber-400'
                 }`}
               >
                 {target === 'All' ? 'All Types' : target}
@@ -118,13 +180,16 @@ export function StorefrontCatalog({
           </div>
 
           <div className="lg:col-span-2">
+            <label htmlFor={sortId} className="block text-[11px] font-bold text-slate-600 mb-1">
+              Sort By
+            </label>
             <select
+              id={sortId}
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOrder)}
-              aria-label="Sort products"
               className="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-sky-500"
             >
-              <option value="featured">Sort: Featured</option>
+              <option value="featured">Featured</option>
               <option value="price-asc">Price: Low to High</option>
               <option value="price-desc">Price: High to Low</option>
             </select>
@@ -136,11 +201,11 @@ export function StorefrontCatalog({
             <button
               key={cat}
               type="button"
-              onClick={() => setSelectedCategory(cat)}
+              onClick={() => handleSelectCategory(cat)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-sky-600 text-white border-sky-600'
-                  : 'bg-white text-slate-600 border-sky-200 hover:border-sky-400'
+                  ? 'bg-sky-700 text-white border-sky-700'
+                  : 'bg-white text-slate-700 border-sky-200 hover:border-sky-400'
               }`}
             >
               {cat} ({categoryCounts[cat] ?? 0})
@@ -150,18 +215,21 @@ export function StorefrontCatalog({
       </div>
 
       {filteredProducts.length === 0 ? (
-        <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center space-y-3">
-          <p className="text-base font-bold text-slate-900">No products match &ldquo;{query}&rdquo;</p>
+        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center space-y-3">
+          <p className="text-base font-bold text-slate-900">
+            {query.trim()
+              ? `No products match "${query.trim()}" with current filters.`
+              : `No products match ${selectedTarget} + ${selectedCategory}.`}
+          </p>
+          <p className="text-xs text-slate-500">
+            Clear active search or category filters to view all {categoryCounts.All} items in stock.
+          </p>
           <button
             type="button"
-            onClick={() => {
-              setSelectedCategory('All');
-              setSelectedTarget('All');
-              setQuery('');
-            }}
-            className="text-xs font-semibold text-white bg-sky-600 px-5 py-2.5 rounded-full cursor-pointer"
+            onClick={handleResetFilters}
+            className="text-xs font-bold text-white bg-sky-700 hover:bg-sky-800 px-5 py-2.5 rounded-full cursor-pointer"
           >
-            Show All Products
+            Reset All Filters ({categoryCounts.All} Products)
           </button>
         </div>
       ) : (

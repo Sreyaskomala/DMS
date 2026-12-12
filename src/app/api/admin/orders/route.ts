@@ -29,7 +29,8 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
     return NextResponse.json({ success: true, order: updated });
-  } catch {
-    return NextResponse.json({ error: 'Invalid status update' }, { status: 400 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Status update rejected';
+    return NextResponse.json({ error: msg }, { status: 409 });
   }
 }

@@ -73,32 +73,52 @@ export function SiteFooter() {
 
           <div>
             <h4 className="font-bold text-xs uppercase tracking-[0.18em] text-sky-300 mb-4">
-              Customer Care &amp; Account
+              Support Ecosystem &amp; Tools
             </h4>
-            <ul className="space-y-2.5 text-sm text-slate-300">
+            <ul className="space-y-2 text-sm text-slate-300">
               <li>
-                <Link href="/marketplace" className="hover:text-amber-300">
-                  Full CGM &amp; Medicine Catalog
+                <Link href="/savings" className="hover:text-amber-300">
+                  Reduce Diabetes Expenses &amp; Chemists
                 </Link>
               </li>
               <li>
-                <Link href="/diabetes/type-1" className="hover:text-amber-300">
-                  Type 1 Diabetes (T1D / TD1) Hub
+                <Link href="/track" className="hover:text-amber-300">
+                  Inside Track (CGM &amp; Glucose Diary)
                 </Link>
               </li>
               <li>
-                <Link href="/diabetes/type-2" className="hover:text-amber-300">
-                  Type 2 Diabetes (T2D) Hub
+                <Link href="/nutrition" className="hover:text-amber-300">
+                  Indian Food &amp; Carb Database
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-amber-300">
-                  My Account &amp; Order Tracker
+                <Link href="/mind" className="hover:text-amber-300">
+                  Inside Mind (Burnout &amp; Peer Support)
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-amber-300">
-                  Customer Care &amp; Rx Help
+                <Link href="/community" className="hover:text-amber-300">
+                  Community Circles &amp; Buddy Program
+                </Link>
+              </li>
+              <li>
+                <Link href="/assist" className="hover:text-amber-300">
+                  Inside Assist (Sensor Replacement)
+                </Link>
+              </li>
+              <li>
+                <Link href="/access" className="hover:text-amber-300">
+                  Govt Schemes &amp; Jan Aushadhi Aid
+                </Link>
+              </li>
+              <li>
+                <Link href="/foundation" className="hover:text-amber-300">
+                  Inside Foundation (Sponsor a Life)
+                </Link>
+              </li>
+              <li>
+                <Link href="/kids" className="hover:text-amber-300">
+                  Inside Kids (School &amp; Parent Support)
                 </Link>
               </li>
             </ul>
@@ -106,9 +126,29 @@ export function SiteFooter() {
 
           <div>
             <h4 className="font-bold text-xs uppercase tracking-[0.18em] text-sky-300 mb-4">
-              Policies &amp; Legal
+              Shop, Care &amp; Policies
             </h4>
-            <ul className="space-y-2.5 text-sm text-slate-300">
+            <ul className="space-y-2 text-sm text-slate-300">
+              <li>
+                <Link href="/marketplace" className="hover:text-amber-300">
+                  Full CGM &amp; Medicine Catalog
+                </Link>
+              </li>
+              <li>
+                <Link href="/diabetes/type-1" className="hover:text-amber-300">
+                  Type 1 (T1D / TD1) &amp; Type 2 Hubs
+                </Link>
+              </li>
+              <li>
+                <Link href="/login" className="hover:text-amber-300">
+                  Customer Account &amp; Order Tracker
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-amber-300">
+                  Customer Care &amp; Rx Help
+                </Link>
+              </li>
               <li>
                 <Link href="/shipping-policy" className="hover:text-amber-300">
                   Cold-Chain Shipping Policy
@@ -121,12 +161,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/privacy-policy" className="hover:text-amber-300">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-amber-300">
-                  Terms &amp; Conditions
+                  Privacy Policy &amp; Terms
                 </Link>
               </li>
               <li>

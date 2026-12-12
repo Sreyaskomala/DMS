@@ -25,6 +25,7 @@ const productInputSchema = z.object({
   highlights: z.array(z.string()).default(['All Taxes & Shipping Included', '100% Genuine Sealed Pack']),
   prescriptionRequired: z.boolean().default(false),
   coldChain: z.boolean().default(false),
+  storageTempRange: z.string().default('4°C–25°C / <30°C'),
   badge: z.string().optional(),
   wearDays: z.number().optional(),
   image: z.string().min(1),

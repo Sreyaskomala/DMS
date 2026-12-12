@@ -19,7 +19,8 @@ interface CartContextValue {
   clearCart: () => void;
   totalItems: number;
   subtotal: number;
-  // Wishlist, Compare, Quick View & Recently Viewed (Aqverin/Medibazar features)
+  stockNotice: string;
+  clearStockNotice: () => void;
   wishlistIds: string[];
   toggleWishlist: (productId: string) => void;
   compareProducts: StoreProduct[];
@@ -41,6 +42,8 @@ const CartContext = createContext<CartContextValue>({
   clearCart: () => {},
   totalItems: 0,
   subtotal: 0,
+  stockNotice: '',
+  clearStockNotice: () => {},
   wishlistIds: [],
   toggleWishlist: () => {},
   compareProducts: [],
@@ -64,6 +67,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [compareProducts, setCompareProducts] = useState<StoreProduct[]>([]);
   const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [stockNotice, setStockNotice] = useState('');
 
   useEffect(() => {
     try {
@@ -78,7 +82,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed)) setWishlistIds(parsed);
       }
     } catch {
-      // Ignore invalid localStorage
+      // Ignore storage error
     }
   }, []);
 
@@ -86,7 +90,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(items));
     } catch {
-      // Ignore quota errors
+      // Ignore quota
     }
   }, [items]);
 
@@ -94,23 +98,40 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlistIds));
     } catch {
-      // Ignore quota errors
+      // Ignore quota
     }
   }, [wishlistIds]);
 
   const addItem = (product: StoreProduct, qty = 1, openDrawer = true) => {
+    const maxAllowed = Math.max(0, product.stockQty ?? 0);
+    if (maxAllowed === 0) {
+      setStockNotice(`${product.name} is currently out of stock.`);
+      return;
+    }
+
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
+      const currentQty = existing?.quantity ?? 0;
+      const desired = Math.max(1, currentQty + Math.max(1, qty));
+      const clamped = Math.min(desired, maxAllowed);
+
+      if (desired > maxAllowed) {
+        setStockNotice(
+          `Only ${maxAllowed} unit(s) available for ${product.name}; cart set to ${clamped}.`
+        );
+      } else {
+        setStockNotice('');
+      }
+
       if (existing) {
         return prev.map((i) =>
-          i.product.id === product.id ? { ...i, quantity: i.quantity + qty } : i
+          i.product.id === product.id ? { ...i, product, quantity: clamped } : i
         );
       }
-      return [...prev, { product, quantity: qty }];
+      return [...prev, { product, quantity: clamped }];
     });
-    if (openDrawer) {
-      setIsOpen(true);
-    }
+
+    if (openDrawer) setIsOpen(true);
   };
 
   const updateQty = (productId: string, qty: number) => {
@@ -119,15 +140,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setItems((prev) =>
-      prev.map((i) => (i.product.id === productId ? { ...i, quantity: qty } : i))
+      prev.map((i) => {
+        if (i.product.id !== productId) return i;
+        const maxAllowed = Math.max(1, i.product.stockQty ?? 50);
+        const clamped = Math.min(qty, maxAllowed);
+        if (qty > maxAllowed) {
+          setStockNotice(`Maximum ${maxAllowed} unit(s) available for ${i.product.name}.`);
+        } else {
+          setStockNotice('');
+        }
+        return { ...i, quantity: clamped };
+      })
     );
   };
 
   const removeItem = (productId: string) => {
+    setStockNotice('');
     setItems((prev) => prev.filter((i) => i.product.id !== productId));
   };
 
-  const clearCart = () => setItems([]);
+  const clearCart = () => {
+    setStockNotice('');
+    setItems([]);
+  };
 
   const toggleWishlist = (productId: string) => {
     setWishlistIds((prev) =>
@@ -165,6 +200,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         totalItems,
         subtotal,
+        stockNotice,
+        clearStockNotice: () => setStockNotice(''),
         wishlistIds,
         toggleWishlist,
         compareProducts,

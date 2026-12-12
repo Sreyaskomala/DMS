@@ -6,6 +6,9 @@ export async function calculateValidatedOrderPricing(
   enforceStock = true
 ) {
   const catalog = await getPublicCatalogProducts();
+  let hasColdChain = false;
+  let hasRxRequired = false;
+
   const lineItems = requestedItems.map((reqItem) => {
     const product = catalog.find((p) => p.id === reqItem.id);
     if (!product) {
@@ -18,6 +21,9 @@ export async function calculateValidatedOrderPricing(
           : `Only ${product.stockQty} unit(s) left for ${product.name}.`
       );
     }
+    if (product.coldChain) hasColdChain = true;
+    if (product.prescriptionRequired) hasRxRequired = true;
+
     return {
       id: product.id,
       name: product.name,
@@ -40,5 +46,13 @@ export async function calculateValidatedOrderPricing(
   }
 
   const totalAmount = Math.max(1, subtotalAmount - discountAmount);
-  return { lineItems, subtotalAmount, discountAmount, appliedCoupon, totalAmount };
+  return {
+    lineItems,
+    subtotalAmount,
+    discountAmount,
+    appliedCoupon,
+    totalAmount,
+    hasColdChain,
+    hasRxRequired,
+  };
 }

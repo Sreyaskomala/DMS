@@ -1,9 +1,23 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getCustomerSession } from '@/lib/customer-auth';
+import { createPendingGatewayOrder } from '@/lib/inventory-store';
 import { calculateValidatedOrderPricing } from '@/lib/order-pricing';
+import {
+  detectPinCityMismatch,
+  evaluatePincodeDelivery,
+} from '@/lib/pincode-serviceability';
 
 const createOrderSchema = z.object({
+  customerName: z.string().min(2).optional(),
+  address: z.string().min(5).optional(),
+  cityState: z.string().min(2).optional(),
+  pincode: z.string().regex(/^\d{6}$/, 'PIN code must be 6 digits').optional(),
+  mobile: z.string().min(10).optional(),
+  email: z.string().email().optional().or(z.literal('')),
+  rxNote: z.string().optional(),
+  rxAttachment: z.string().max(1_500_000).optional(),
   couponCode: z.string().optional(),
   items: z
     .array(
@@ -22,13 +36,35 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Cart is empty or invalid.' },
+        { success: false, error: parsed.error.issues[0]?.message || 'Cart or address is invalid.' },
         { status: 400 }
       );
     }
 
-    const { lineItems, discountAmount, appliedCoupon, totalAmount: amountInr } =
-      await calculateValidatedOrderPricing(parsed.data.items, parsed.data.couponCode, true);
+    const {
+      lineItems,
+      discountAmount,
+      appliedCoupon,
+      totalAmount: amountInr,
+      hasColdChain,
+      hasRxRequired,
+    } = await calculateValidatedOrderPricing(parsed.data.items, parsed.data.couponCode, true);
+
+    if (parsed.data.pincode) {
+      const quote = evaluatePincodeDelivery(parsed.data.pincode, hasColdChain);
+      if (!quote.serviceable) {
+        return NextResponse.json(
+          { success: false, error: quote.error || 'Delivery unavailable to this PIN.' },
+          { status: 400 }
+        );
+      }
+      if (parsed.data.cityState) {
+        const conflict = detectPinCityMismatch(parsed.data.pincode, parsed.data.cityState);
+        if (conflict) {
+          return NextResponse.json({ success: false, error: conflict }, { status: 400 });
+        }
+      }
+    }
 
     const amountPaise = Math.round(amountInr * 100);
     const receipt = `II-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
@@ -62,6 +98,39 @@ export async function POST(request: Request) {
           { status: 502 }
         );
       }
+
+      // Persist PENDING_PAYMENT order BEFORE launching Razorpay checkout so interrupted flows recover cleanly (C01)
+      const customerSession = await getCustomerSession();
+      const quote = parsed.data.pincode
+        ? evaluatePincodeDelivery(parsed.data.pincode, hasColdChain)
+        : null;
+      const hasRxProof = Boolean(parsed.data.rxAttachment || parsed.data.rxNote?.trim());
+
+      await createPendingGatewayOrder({
+        orderId: receipt,
+        customerId: customerSession?.customerId,
+        customerName: parsed.data.customerName || 'Online Buyer',
+        mobile: parsed.data.mobile || '',
+        address: parsed.data.address || '',
+        cityState: parsed.data.cityState || '',
+        pincode: parsed.data.pincode || '',
+        email: parsed.data.email || undefined,
+        rxRequired: hasRxRequired,
+        rxNote: parsed.data.rxNote || undefined,
+        rxAttachment: parsed.data.rxAttachment || undefined,
+        rxVerificationStatus: !hasRxRequired ? 'NOT_REQUIRED' : hasRxProof ? 'PENDING_RX' : 'ABSENT_RX',
+        couponCode: appliedCoupon,
+        discountAmount,
+        paymentMethod: 'Razorpay Online (Pending)',
+        paymentStatus: 'PENDING_PAYMENT',
+        razorpayOrderId: rzpData.id,
+        fulfillmentStatus: 'NEW',
+        totalAmount: amountInr,
+        deliveryEta: quote?.etaLabel,
+        dispatchWindow: quote?.dispatchWindow,
+        items: lineItems,
+        createdAt: new Date().toISOString(),
+      });
 
       return NextResponse.json({
         success: true,

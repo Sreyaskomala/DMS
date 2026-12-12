@@ -6,6 +6,13 @@ import {
   type StoreProduct,
 } from '@/lib/store-catalog';
 
+export type RxVerificationStatus =
+  | 'NOT_REQUIRED'
+  | 'ABSENT_RX'
+  | 'PENDING_RX'
+  | 'APPROVED'
+  | 'REJECTED';
+
 export interface StoreOrderRecord {
   orderId: string;
   customerId?: string;
@@ -15,17 +22,26 @@ export interface StoreOrderRecord {
   cityState: string;
   pincode: string;
   email?: string;
+  rxRequired?: boolean;
   rxNote?: string;
   rxAttachment?: string;
+  rxVerificationStatus: RxVerificationStatus;
+  rxReviewedBy?: string;
+  rxReviewedAt?: string;
+  rxDecisionNotes?: string;
   couponCode?: string;
   discountAmount?: number;
   paymentMethod: string;
-  paymentStatus: string;
+  paymentStatus: 'PENDING_PAYMENT' | 'PAID' | 'PAY_ON_DELIVERY' | 'UPI_PAYMENT_SUBMITTED' | 'PAYMENT_FAILED';
+  razorpayOrderId?: string;
   paymentReference?: string;
   fulfillmentStatus: 'NEW' | 'PACKED' | 'DISPATCHED' | 'DELIVERED';
   totalAmount: number;
+  deliveryEta?: string;
+  dispatchWindow?: string;
   items: { id: string; name: string; quantity: number; unitPrice: number; lineTotal: number }[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CustomerRecord {
@@ -69,13 +85,29 @@ interface PersistedState {
   customers: CustomerRecord[];
   tickets: SupportTicketRecord[];
   coupons: CouponRecord[];
+  reconciledEventIds: string[];
 }
 
-const STATE_FILE = path.join('/tmp', 'insulin-inside-store-state-v2.json');
-const KV_KEY = 'insulin-inside:store-state:v2';
+const STATE_FILE = path.join('/tmp', 'insulin-inside-store-state-v3.json');
+const KV_KEY = 'insulin-inside:store-state:v3';
 
 declare global {
-  var __II_STORE_STATE_V2__: PersistedState | undefined;
+  var __II_STORE_STATE_V3__: PersistedState | undefined;
+  var __II_STORE_MUTEX__: Promise<void> | undefined;
+}
+
+async function withStateLock<T>(fn: () => Promise<T>): Promise<T> {
+  const previous = globalThis.__II_STORE_MUTEX__ ?? Promise.resolve();
+  let release!: () => void;
+  globalThis.__II_STORE_MUTEX__ = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 function defaultState(): PersistedState {
@@ -85,6 +117,7 @@ function defaultState(): PersistedState {
     customers: [],
     tickets: [],
     coupons: [],
+    reconciledEventIds: [],
   };
 }
 
@@ -111,35 +144,28 @@ export function getPersistenceMode(): 'supabase' | 'kv' | 'ephemeral' {
 async function kvGetState(): Promise<PersistedState | null> {
   const kv = hasRedisKv();
   if (!kv) return null;
-  try {
-    const res = await fetch(`${kv.url}/get/${encodeURIComponent(KV_KEY)}`, {
-      headers: { Authorization: `Bearer ${kv.token}` },
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { result?: string | null };
-    if (!data.result) return null;
-    return JSON.parse(data.result) as PersistedState;
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${kv.url}/get/${encodeURIComponent(KV_KEY)}`, {
+    headers: { Authorization: `Bearer ${kv.token}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`KV read failed (${res.status})`);
+  const data = (await res.json()) as { result?: string | null };
+  if (!data.result) return null;
+  return JSON.parse(data.result) as PersistedState;
 }
 
 async function kvSetState(state: PersistedState): Promise<void> {
   const kv = hasRedisKv();
   if (!kv) return;
-  try {
-    await fetch(`${kv.url}/set/${encodeURIComponent(KV_KEY)}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${kv.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(JSON.stringify(state)),
-    });
-  } catch {
-    // non-fatal
-  }
+  const res = await fetch(`${kv.url}/set/${encodeURIComponent(KV_KEY)}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${kv.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(JSON.stringify(state)),
+  });
+  if (!res.ok) throw new Error(`KV write failed (${res.status})`);
 }
 
 async function supabaseFetch<T>(
@@ -147,81 +173,86 @@ async function supabaseFetch<T>(
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   query = '',
   body?: unknown
-): Promise<T | null> {
+): Promise<{ configured: boolean; data: T | null }> {
   const creds = hasSupabase();
-  if (!creds) return null;
-  try {
-    const res = await fetch(`${creds.url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
-      method,
-      headers: {
-        apikey: creds.key,
-        Authorization: `Bearer ${creds.key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation',
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+  if (!creds) return { configured: false, data: null };
+
+  const res = await fetch(`${creds.url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
+    method,
+    headers: {
+      apikey: creds.key,
+      Authorization: `Bearer ${creds.key}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase ${method} ${table} failed (${res.status})`);
   }
+  return { configured: true, data: (await res.json()) as T };
 }
 
 async function loadState(): Promise<PersistedState> {
   if (hasRedisKv()) {
     const remote = await kvGetState();
     if (remote && Array.isArray(remote.products) && remote.products.length > 0) {
-      globalThis.__II_STORE_STATE_V2__ = {
+      globalThis.__II_STORE_STATE_V3__ = {
         products: remote.products,
         orders: remote.orders ?? [],
         customers: remote.customers ?? [],
         tickets: remote.tickets ?? [],
         coupons: remote.coupons ?? [],
+        reconciledEventIds: remote.reconciledEventIds ?? [],
       };
-      return globalThis.__II_STORE_STATE_V2__;
+      return globalThis.__II_STORE_STATE_V3__;
     }
   }
 
-  if (globalThis.__II_STORE_STATE_V2__) {
-    return globalThis.__II_STORE_STATE_V2__;
+  if (globalThis.__II_STORE_STATE_V3__) {
+    return globalThis.__II_STORE_STATE_V3__;
   }
 
   try {
     const raw = await fs.readFile(STATE_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (Array.isArray(parsed.products) && parsed.products.length > 0) {
-      globalThis.__II_STORE_STATE_V2__ = {
+      globalThis.__II_STORE_STATE_V3__ = {
         products: parsed.products,
         orders: parsed.orders ?? [],
         customers: parsed.customers ?? [],
         tickets: parsed.tickets ?? [],
         coupons: parsed.coupons ?? [],
+        reconciledEventIds: parsed.reconciledEventIds ?? [],
       };
-      return globalThis.__II_STORE_STATE_V2__;
+      return globalThis.__II_STORE_STATE_V3__;
     }
   } catch {
-    // First boot
+    // First boot in worker
   }
 
   const seeded = defaultState();
-  globalThis.__II_STORE_STATE_V2__ = seeded;
+  globalThis.__II_STORE_STATE_V3__ = seeded;
   return seeded;
 }
 
 async function saveState(state: PersistedState): Promise<void> {
-  globalThis.__II_STORE_STATE_V2__ = state;
-  await Promise.allSettled([
-    fs.writeFile(STATE_FILE, JSON.stringify(state), 'utf8'),
-    kvSetState(state),
-  ]);
+  if (hasRedisKv()) {
+    await kvSetState(state);
+  }
+  globalThis.__II_STORE_STATE_V3__ = state;
+  await fs.writeFile(STATE_FILE, JSON.stringify(state), 'utf8').catch(() => {});
 }
 
 // ---------- PRODUCTS ----------
 export async function getAllAdminProducts(): Promise<StoreProduct[]> {
-  const supaRows = await supabaseFetch<StoreProduct[]>('store_products', 'GET', 'order=category.asc');
-  if (supaRows && supaRows.length > 0) return supaRows;
+  try {
+    const supa = await supabaseFetch<StoreProduct[]>('store_products', 'GET', 'order=category.asc');
+    if (supa.configured && supa.data && supa.data.length > 0) return supa.data;
+  } catch {
+    // Fallback if schema table isn't initialized yet
+  }
   const state = await loadState();
   return state.products;
 }
@@ -237,59 +268,70 @@ export async function getProductById(productId: string): Promise<StoreProduct | 
 }
 
 export async function upsertAdminProduct(input: StoreProduct): Promise<StoreProduct> {
-  const clean: StoreProduct = {
-    ...input,
-    listed: input.listed ?? true,
-    stockQty: Math.max(0, Math.floor(Number(input.stockQty) || 0)),
-    price: Math.max(1, Math.round(Number(input.price) || 0)),
-    mrp: Math.max(1, Math.round(Number(input.mrp) || Number(input.price) || 1)),
-  };
+  return withStateLock(async () => {
+    const clean: StoreProduct = {
+      ...input,
+      listed: input.listed ?? true,
+      stockQty: Math.max(0, Math.floor(Number(input.stockQty) || 0)),
+      price: Math.max(1, Math.round(Number(input.price) || 0)),
+      mrp: Math.max(1, Math.round(Number(input.mrp) || Number(input.price) || 1)),
+    };
 
-  await supabaseFetch('store_products', 'POST', 'on_conflict=id', clean);
+    if (hasSupabase()) {
+      await supabaseFetch('store_products', 'POST', 'on_conflict=id', clean);
+    }
 
-  const state = await loadState();
-  const idx = state.products.findIndex((p) => p.id === clean.id);
-  if (idx >= 0) {
-    state.products[idx] = clean;
-  } else {
-    state.products.unshift(clean);
-  }
-  await saveState(state);
-  return clean;
+    const state = await loadState();
+    const idx = state.products.findIndex((p) => p.id === clean.id);
+    if (idx >= 0) {
+      state.products[idx] = clean;
+    } else {
+      state.products.unshift(clean);
+    }
+    await saveState(state);
+    return clean;
+  });
 }
 
 export async function patchAdminProduct(
   productId: string,
   patch: Partial<StoreProduct>
 ): Promise<StoreProduct | null> {
-  await supabaseFetch('store_products', 'PATCH', `id=eq.${encodeURIComponent(productId)}`, patch);
+  return withStateLock(async () => {
+    if (hasSupabase()) {
+      await supabaseFetch('store_products', 'PATCH', `id=eq.${encodeURIComponent(productId)}`, patch);
+    }
 
-  const state = await loadState();
-  const idx = state.products.findIndex((p) => p.id === productId);
-  if (idx === -1) return null;
+    const state = await loadState();
+    const idx = state.products.findIndex((p) => p.id === productId);
+    if (idx === -1) return null;
 
-  const updated: StoreProduct = {
-    ...state.products[idx],
-    ...patch,
-    stockQty:
-      patch.stockQty !== undefined
-        ? Math.max(0, Math.floor(Number(patch.stockQty) || 0))
-        : state.products[idx].stockQty,
-  };
-  state.products[idx] = updated;
-  await saveState(state);
-  return updated;
+    const updated: StoreProduct = {
+      ...state.products[idx],
+      ...patch,
+      stockQty:
+        patch.stockQty !== undefined
+          ? Math.max(0, Math.floor(Number(patch.stockQty) || 0))
+          : state.products[idx].stockQty,
+    };
+    state.products[idx] = updated;
+    await saveState(state);
+    return updated;
+  });
 }
 
 export async function deleteAdminProduct(productId: string): Promise<boolean> {
-  await supabaseFetch('store_products', 'DELETE', `id=eq.${encodeURIComponent(productId)}`);
-
-  const state = await loadState();
-  const before = state.products.length;
-  state.products = state.products.filter((p) => p.id !== productId);
-  if (state.products.length === before) return false;
-  await saveState(state);
-  return true;
+  return withStateLock(async () => {
+    if (hasSupabase()) {
+      await supabaseFetch('store_products', 'DELETE', `id=eq.${encodeURIComponent(productId)}`);
+    }
+    const state = await loadState();
+    const before = state.products.length;
+    state.products = state.products.filter((p) => p.id !== productId);
+    if (state.products.length === before) return false;
+    await saveState(state);
+    return true;
+  });
 }
 
 // ---------- CUSTOMERS ----------
@@ -297,12 +339,14 @@ export async function findCustomerByEmailOrMobile(identifier: string): Promise<C
   const clean = identifier.trim().toLowerCase();
   const digits = identifier.replace(/\D/g, '').slice(-10);
 
-  const supa = await supabaseFetch<CustomerRecord[]>(
-    'store_customers',
-    'GET',
-    `or=(email.eq.${encodeURIComponent(clean)},mobile.eq.${encodeURIComponent(digits || clean)})&limit=1`
-  );
-  if (supa && supa.length > 0) return supa[0];
+  if (hasSupabase()) {
+    const supa = await supabaseFetch<CustomerRecord[]>(
+      'store_customers',
+      'GET',
+      `or=(email.eq.${encodeURIComponent(clean)},mobile.eq.${encodeURIComponent(digits || clean)})&limit=1`
+    );
+    if (supa.data && supa.data.length > 0) return supa.data[0];
+  }
 
   const state = await loadState();
   return (
@@ -313,83 +357,217 @@ export async function findCustomerByEmailOrMobile(identifier: string): Promise<C
 }
 
 export async function findCustomerById(customerId: string): Promise<CustomerRecord | null> {
-  const supa = await supabaseFetch<CustomerRecord[]>(
-    'store_customers',
-    'GET',
-    `id=eq.${encodeURIComponent(customerId)}&limit=1`
-  );
-  if (supa && supa.length > 0) return supa[0];
-
+  if (hasSupabase()) {
+    const supa = await supabaseFetch<CustomerRecord[]>(
+      'store_customers',
+      'GET',
+      `id=eq.${encodeURIComponent(customerId)}&limit=1`
+    );
+    if (supa.data && supa.data.length > 0) return supa.data[0];
+  }
   const state = await loadState();
   return state.customers.find((c) => c.id === customerId) ?? null;
 }
 
 export async function createCustomer(customer: CustomerRecord): Promise<CustomerRecord> {
-  await supabaseFetch('store_customers', 'POST', '', customer);
-  const state = await loadState();
-  state.customers.unshift(customer);
-  await saveState(state);
-  return customer;
+  return withStateLock(async () => {
+    if (hasSupabase()) {
+      await supabaseFetch('store_customers', 'POST', '', customer);
+    }
+    const state = await loadState();
+    state.customers.unshift(customer);
+    await saveState(state);
+    return customer;
+  });
 }
 
 export async function updateCustomerProfile(
   customerId: string,
   patch: Partial<Pick<CustomerRecord, 'name' | 'savedAddress' | 'cityState' | 'pincode'>>
 ): Promise<CustomerRecord | null> {
-  await supabaseFetch('store_customers', 'PATCH', `id=eq.${encodeURIComponent(customerId)}`, patch);
-  const state = await loadState();
-  const idx = state.customers.findIndex((c) => c.id === customerId);
-  if (idx === -1) return null;
-  state.customers[idx] = { ...state.customers[idx], ...patch };
-  await saveState(state);
-  return state.customers[idx];
+  return withStateLock(async () => {
+    if (hasSupabase()) {
+      await supabaseFetch('store_customers', 'PATCH', `id=eq.${encodeURIComponent(customerId)}`, patch);
+    }
+    const state = await loadState();
+    const idx = state.customers.findIndex((c) => c.id === customerId);
+    if (idx === -1) return null;
+    state.customers[idx] = { ...state.customers[idx], ...patch };
+    await saveState(state);
+    return state.customers[idx];
+  });
 }
 
-// ---------- ORDERS ----------
-export async function recordStoreOrder(order: StoreOrderRecord): Promise<void> {
-  await supabaseFetch('store_orders', 'POST', '', order);
+// ---------- ATOMIC ORDERS, RESERVATION & PAYMENT RECONCILIATION (C01, C02, C03) ----------
+export async function commitAtomicDirectOrder(order: StoreOrderRecord): Promise<StoreOrderRecord> {
+  return withStateLock(async () => {
+    const state = await loadState();
 
-  const state = await loadState();
-  state.orders.unshift(order);
-
-  for (const item of order.items) {
-    const prod = state.products.find((p) => p.id === item.id);
-    if (prod) {
-      const nextQty = Math.max(0, prod.stockQty - item.quantity);
-      prod.stockQty = nextQty;
-      await supabaseFetch('store_products', 'PATCH', `id=eq.${encodeURIComponent(item.id)}`, {
-        stockQty: nextQty,
+    // 1. Validate stock for every line inside mutex lock before writing
+    const decrements: { product: StoreProduct; nextQty: number; prevQty: number }[] = [];
+    for (const item of order.items) {
+      const prod = state.products.find((p) => p.id === item.id);
+      if (!prod) throw new Error(`Unknown product: ${item.id}`);
+      if (prod.stockQty < item.quantity) {
+        throw new Error(
+          prod.stockQty <= 0
+            ? `${prod.name} is currently out of stock.`
+            : `Only ${prod.stockQty} unit(s) left for ${prod.name}.`
+        );
+      }
+      decrements.push({
+        product: prod,
+        prevQty: prod.stockQty,
+        nextQty: prod.stockQty - item.quantity,
       });
     }
-  }
 
-  // Save latest delivery address on logged-in customer profile automatically
-  if (order.customerId) {
-    const cust = state.customers.find((c) => c.id === order.customerId);
-    if (cust) {
-      cust.savedAddress = order.address;
-      cust.cityState = order.cityState;
-      cust.pincode = order.pincode;
+    // 2. Apply decrements and insert order in Supabase if configured (with rollback on error)
+    if (hasSupabase()) {
+      await supabaseFetch('store_orders', 'POST', '', order);
+      try {
+        for (const d of decrements) {
+          await supabaseFetch('store_products', 'PATCH', `id=eq.${encodeURIComponent(d.product.id)}`, {
+            stockQty: d.nextQty,
+          });
+        }
+      } catch (err) {
+        await supabaseFetch('store_orders', 'DELETE', `orderId=eq.${encodeURIComponent(order.orderId)}`).catch(() => {});
+        throw err;
+      }
+    }
+
+    // 3. Commit in-memory / KV state atomically
+    for (const d of decrements) {
+      d.product.stockQty = d.nextQty;
+    }
+    state.orders.unshift(order);
+
+    if (order.customerId) {
+      const cust = state.customers.find((c) => c.id === order.customerId);
+      if (cust) {
+        cust.savedAddress = order.address;
+        cust.cityState = order.cityState;
+        cust.pincode = order.pincode;
+      }
+    }
+
+    await saveState(state);
+    return order;
+  });
+}
+
+export async function createPendingGatewayOrder(order: StoreOrderRecord): Promise<StoreOrderRecord> {
+  return withStateLock(async () => {
+    const state = await loadState();
+
+    // Verify stock cleanly at initiation time before launching Razorpay popup
+    for (const item of order.items) {
+      const prod = state.products.find((p) => p.id === item.id);
+      if (!prod) throw new Error(`Unknown product: ${item.id}`);
+      if (prod.stockQty < item.quantity) {
+        throw new Error(
+          prod.stockQty <= 0
+            ? `${prod.name} is currently out of stock.`
+            : `Only ${prod.stockQty} unit(s) left for ${prod.name}.`
+        );
+      }
+    }
+
+    if (hasSupabase()) {
+      await supabaseFetch('store_orders', 'POST', '', order);
+    }
+    state.orders.unshift(order);
+    await saveState(state);
+    return order;
+  });
+}
+
+export async function reconcilePaidOrder(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  eventId?: string;
+}): Promise<{ order: StoreOrderRecord | null; alreadyReconciled: boolean }> {
+  return withStateLock(async () => {
+    const state = await loadState();
+
+    if (params.eventId && state.reconciledEventIds.includes(params.eventId)) {
+      const existing = state.orders.find((o) => o.razorpayOrderId === params.razorpayOrderId) ?? null;
+      return { order: existing, alreadyReconciled: true };
+    }
+
+    const order = state.orders.find((o) => o.razorpayOrderId === params.razorpayOrderId);
+    if (!order) {
+      return { order: null, alreadyReconciled: false };
+    }
+
+    if (order.paymentStatus === 'PAID') {
+      if (params.eventId) {
+        state.reconciledEventIds.push(params.eventId);
+        await saveState(state);
+      }
+      return { order, alreadyReconciled: true };
+    }
+
+    // Deduct stock idempotently ONCE upon transitioning PENDING_PAYMENT -> PAID
+    for (const item of order.items) {
+      const prod = state.products.find((p) => p.id === item.id);
+      if (prod) {
+        const nextQty = Math.max(0, prod.stockQty - item.quantity);
+        prod.stockQty = nextQty;
+        if (hasSupabase()) {
+          await supabaseFetch('store_products', 'PATCH', `id=eq.${encodeURIComponent(item.id)}`, {
+            stockQty: nextQty,
+          });
+        }
+      }
+    }
+
+    order.paymentStatus = 'PAID';
+    order.paymentMethod = 'Razorpay Online (UPI / Card / NetBanking)';
+    order.paymentReference = params.razorpayPaymentId;
+    order.updatedAt = new Date().toISOString();
+
+    if (hasSupabase()) {
       await supabaseFetch(
-        'store_customers',
+        'store_orders',
         'PATCH',
-        `id=eq.${encodeURIComponent(order.customerId)}`,
-        { savedAddress: order.address, cityState: order.cityState, pincode: order.pincode }
+        `orderId=eq.${encodeURIComponent(order.orderId)}`,
+        {
+          paymentStatus: 'PAID',
+          paymentMethod: order.paymentMethod,
+          paymentReference: order.paymentReference,
+        }
       );
     }
-  }
 
-  await saveState(state);
+    if (params.eventId) {
+      state.reconciledEventIds.push(params.eventId);
+    }
+    await saveState(state);
+    return { order, alreadyReconciled: false };
+  });
+}
+
+export async function findOrderByIdOrRazorpayId(id: string): Promise<StoreOrderRecord | null> {
+  const clean = id.trim();
+  const orders = await getAllOrders();
+  return orders.find((o) => o.orderId === clean || o.razorpayOrderId === clean) ?? null;
 }
 
 export async function getAllOrders(): Promise<StoreOrderRecord[]> {
-  const supaRows = await supabaseFetch<StoreOrderRecord[]>(
-    'store_orders',
-    'GET',
-    'order=createdAt.desc&limit=200'
-  );
-  if (supaRows) return supaRows;
-
+  if (hasSupabase()) {
+    try {
+      const supa = await supabaseFetch<StoreOrderRecord[]>(
+        'store_orders',
+        'GET',
+        'order=createdAt.desc&limit=200'
+      );
+      if (supa.data) return supa.data;
+    } catch {
+      // Fallback
+    }
+  }
   const state = await loadState();
   return state.orders;
 }
@@ -412,42 +590,107 @@ export async function lookupCustomerOrders(query: string): Promise<StoreOrderRec
   return orders.filter(
     (o) =>
       o.orderId.toLowerCase() === q ||
-      (digits.length >= 4 && o.mobile.replace(/\D/g, '').endsWith(digits))
+      (o.razorpayOrderId && o.razorpayOrderId.toLowerCase() === q) ||
+      (digits.length >= 6 && o.mobile.replace(/\D/g, '').endsWith(digits))
   );
 }
 
+// Pharmacist Prescription Verification Decision (C03)
+export async function verifyOrderPrescription(
+  orderId: string,
+  decision: 'APPROVED' | 'REJECTED',
+  reviewerName: string,
+  notes = ''
+): Promise<StoreOrderRecord | null> {
+  return withStateLock(async () => {
+    const state = await loadState();
+    const ord = state.orders.find((o) => o.orderId === orderId);
+    if (!ord) return null;
+
+    ord.rxVerificationStatus = decision;
+    ord.rxReviewedBy = reviewerName.trim();
+    ord.rxReviewedAt = new Date().toISOString();
+    ord.rxDecisionNotes = notes.trim();
+    ord.updatedAt = new Date().toISOString();
+
+    if (hasSupabase()) {
+      await supabaseFetch('store_orders', 'PATCH', `orderId=eq.${encodeURIComponent(orderId)}`, {
+        rxVerificationStatus: ord.rxVerificationStatus,
+        rxReviewedBy: ord.rxReviewedBy,
+        rxReviewedAt: ord.rxReviewedAt,
+        rxDecisionNotes: ord.rxDecisionNotes,
+      });
+    }
+
+    await saveState(state);
+    return ord;
+  });
+}
+
+// Strict Dispatch Gate enforcing Rx & Payment checks (C03)
 export async function updateOrderStatus(
   orderId: string,
   fulfillmentStatus: StoreOrderRecord['fulfillmentStatus']
 ): Promise<StoreOrderRecord | null> {
-  await supabaseFetch('store_orders', 'PATCH', `orderId=eq.${encodeURIComponent(orderId)}`, {
-    fulfillmentStatus,
-  });
+  return withStateLock(async () => {
+    const state = await loadState();
+    const ord = state.orders.find((o) => o.orderId === orderId);
+    if (!ord) return null;
 
-  const state = await loadState();
-  const ord = state.orders.find((o) => o.orderId === orderId);
-  if (!ord) return null;
-  ord.fulfillmentStatus = fulfillmentStatus;
-  await saveState(state);
-  return ord;
+    if (fulfillmentStatus !== 'NEW') {
+      if (ord.paymentStatus === 'PENDING_PAYMENT' || ord.paymentStatus === 'PAYMENT_FAILED') {
+        throw new Error('Cannot pack or ship an unpaid pending payment order.');
+      }
+      if (
+        ord.rxVerificationStatus !== 'NOT_REQUIRED' &&
+        ord.rxVerificationStatus !== 'APPROVED'
+      ) {
+        throw new Error(
+          `Pharmacist approval required before packing or dispatch (current Rx status: ${ord.rxVerificationStatus}).`
+        );
+      }
+    }
+
+    ord.fulfillmentStatus = fulfillmentStatus;
+    ord.updatedAt = new Date().toISOString();
+
+    if (hasSupabase()) {
+      await supabaseFetch('store_orders', 'PATCH', `orderId=eq.${encodeURIComponent(orderId)}`, {
+        fulfillmentStatus,
+      });
+    }
+
+    await saveState(state);
+    return ord;
+  });
 }
 
 // ---------- SUPPORT TICKETS ----------
 export async function createSupportTicket(ticket: SupportTicketRecord): Promise<SupportTicketRecord> {
-  await supabaseFetch('store_tickets', 'POST', '', ticket);
-  const state = await loadState();
-  state.tickets.unshift(ticket);
-  await saveState(state);
-  return ticket;
+  return withStateLock(async () => {
+    if (hasSupabase()) {
+      await supabaseFetch('store_tickets', 'POST', '', ticket);
+    }
+    const state = await loadState();
+    state.tickets.unshift(ticket);
+    await saveState(state);
+    return ticket;
+  });
 }
 
 export async function getAllTickets(): Promise<SupportTicketRecord[]> {
-  const supa = await supabaseFetch<SupportTicketRecord[]>(
-    'store_tickets',
-    'GET',
-    'order=createdAt.desc&limit=200'
-  );
-  if (supa) return supa;
+  if (hasSupabase()) {
+    try {
+      const supa = await supabaseFetch<SupportTicketRecord[]>(
+        'store_tickets',
+        'GET',
+        'order=createdAt.desc&limit=200'
+      );
+      if (supa.data) return supa.data;
+    } catch {
+      // Fallback
+    }
+  }
   const state = await loadState();
   return state.tickets;
 }
@@ -466,49 +709,72 @@ export async function updateSupportTicket(
   ticketId: string,
   patch: Partial<Pick<SupportTicketRecord, 'status' | 'adminReply'>>
 ): Promise<SupportTicketRecord | null> {
-  const updatedPatch = { ...patch, updatedAt: new Date().toISOString() };
-  await supabaseFetch('store_tickets', 'PATCH', `ticketId=eq.${encodeURIComponent(ticketId)}`, updatedPatch);
-  const state = await loadState();
-  const t = state.tickets.find((item) => item.ticketId === ticketId);
-  if (!t) return null;
-  if (patch.status) t.status = patch.status;
-  if (patch.adminReply !== undefined) t.adminReply = patch.adminReply;
-  t.updatedAt = updatedPatch.updatedAt;
-  await saveState(state);
-  return t;
+  return withStateLock(async () => {
+    const updatedPatch = { ...patch, updatedAt: new Date().toISOString() };
+    if (hasSupabase()) {
+      await supabaseFetch(
+        'store_tickets',
+        'PATCH',
+        `ticketId=eq.${encodeURIComponent(ticketId)}`,
+        updatedPatch
+      );
+    }
+    const state = await loadState();
+    const t = state.tickets.find((item) => item.ticketId === ticketId);
+    if (!t) return null;
+    if (patch.status) t.status = patch.status;
+    if (patch.adminReply !== undefined) t.adminReply = patch.adminReply;
+    t.updatedAt = updatedPatch.updatedAt;
+    await saveState(state);
+    return t;
+  });
 }
 
 // ---------- COUPONS ----------
 export async function getAllCoupons(): Promise<CouponRecord[]> {
-  const supa = await supabaseFetch<CouponRecord[]>('store_coupons', 'GET', '');
-  if (supa) return supa;
+  if (hasSupabase()) {
+    try {
+      const supa = await supabaseFetch<CouponRecord[]>('store_coupons', 'GET', '');
+      if (supa.data) return supa.data;
+    } catch {
+      // Fallback
+    }
+  }
   const state = await loadState();
   return state.coupons;
 }
 
 export async function upsertCoupon(coupon: CouponRecord): Promise<CouponRecord> {
-  const clean: CouponRecord = {
-    code: coupon.code.trim().toUpperCase(),
-    discountType: coupon.discountType,
-    value: Math.max(0, Math.round(coupon.value)),
-    minOrder: Math.max(0, Math.round(coupon.minOrder)),
-    active: coupon.active,
-  };
-  await supabaseFetch('store_coupons', 'POST', 'on_conflict=code', clean);
-  const state = await loadState();
-  const idx = state.coupons.findIndex((c) => c.code === clean.code);
-  if (idx >= 0) state.coupons[idx] = clean;
-  else state.coupons.unshift(clean);
-  await saveState(state);
-  return clean;
+  return withStateLock(async () => {
+    const clean: CouponRecord = {
+      code: coupon.code.trim().toUpperCase(),
+      discountType: coupon.discountType,
+      value: Math.max(0, Math.round(coupon.value)),
+      minOrder: Math.max(0, Math.round(coupon.minOrder)),
+      active: coupon.active,
+    };
+    if (hasSupabase()) {
+      await supabaseFetch('store_coupons', 'POST', 'on_conflict=code', clean);
+    }
+    const state = await loadState();
+    const idx = state.coupons.findIndex((c) => c.code === clean.code);
+    if (idx >= 0) state.coupons[idx] = clean;
+    else state.coupons.unshift(clean);
+    await saveState(state);
+    return clean;
+  });
 }
 
 export async function deleteCoupon(code: string): Promise<void> {
-  const clean = code.trim().toUpperCase();
-  await supabaseFetch('store_coupons', 'DELETE', `code=eq.${encodeURIComponent(clean)}`);
-  const state = await loadState();
-  state.coupons = state.coupons.filter((c) => c.code !== clean);
-  await saveState(state);
+  return withStateLock(async () => {
+    const clean = code.trim().toUpperCase();
+    if (hasSupabase()) {
+      await supabaseFetch('store_coupons', 'DELETE', `code=eq.${encodeURIComponent(clean)}`);
+    }
+    const state = await loadState();
+    state.coupons = state.coupons.filter((c) => c.code !== clean);
+    await saveState(state);
+  });
 }
 
 export async function evaluateCoupon(code: string, subtotalInr: number): Promise<{

@@ -7,11 +7,14 @@ import { Menu, X, ShoppingBag, Activity, Search, Heart, User } from 'lucide-reac
 import { useCart } from '@/context/CartContext';
 
 const NAV_LINKS = [
-  { name: 'CGM Sensors', href: '/marketplace?category=CGM+Sensors' },
-  { name: 'Insulins', href: '/marketplace?category=Insulins' },
-  { name: 'Type 1 (TD1)', href: '/diabetes/type-1' },
-  { name: 'Type 2 Care', href: '/diabetes/type-2' },
-  { name: 'Customer Care', href: '/contact' },
+  { name: 'Shop', href: '/marketplace' },
+  { name: 'Savings', href: '/savings' },
+  { name: 'Track', href: '/track' },
+  { name: 'Nutrition', href: '/nutrition' },
+  { name: 'Mind', href: '/mind' },
+  { name: 'Community', href: '/community' },
+  { name: 'Assist', href: '/assist' },
+  { name: 'Access', href: '/access' },
 ] as const;
 
 export function MarketingHeader() {
@@ -54,6 +57,7 @@ export function MarketingHeader() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search diabetes store"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search Libre 2 Plus, iCan i6, salt, Lantus..."
@@ -61,7 +65,7 @@ export function MarketingHeader() {
           />
           <button
             type="submit"
-            className="absolute right-1 top-1 bottom-1 px-3.5 rounded-full bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
+            className="absolute right-1 top-1 bottom-1 px-3.5 rounded-full bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold cursor-pointer"
           >
             Search
           </button>
@@ -140,6 +144,7 @@ export function MarketingHeader() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
             <input
               type="text"
+              aria-label="Search diabetes store on mobile"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search CGM, insulin, medicine..."
@@ -147,7 +152,7 @@ export function MarketingHeader() {
             />
             <button
               type="submit"
-              className="absolute right-1 top-1 bottom-1 px-3 rounded-lg bg-sky-600 text-white text-xs font-semibold"
+              className="absolute right-1 top-1 bottom-1 px-3 rounded-lg bg-sky-700 text-white text-xs font-semibold"
             >
               Go
             </button>

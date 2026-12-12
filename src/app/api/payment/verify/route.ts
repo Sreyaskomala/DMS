@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCustomerSession } from '@/lib/customer-auth';
-import { recordStoreOrder } from '@/lib/inventory-store';
+import { commitAtomicDirectOrder, reconcilePaidOrder } from '@/lib/inventory-store';
 import { calculateValidatedOrderPricing } from '@/lib/order-pricing';
+import { evaluatePincodeDelivery } from '@/lib/pincode-serviceability';
 
 const verifySchema = z.object({
   razorpay_order_id: z.string().min(3),
@@ -60,13 +61,37 @@ export async function POST(request: Request) {
       );
     }
 
-    const { lineItems, discountAmount, appliedCoupon, totalAmount } =
-      await calculateValidatedOrderPricing(parsed.data.items, parsed.data.couponCode, true);
+    // Reconcile pending order idempotently first (so webhook + verify never double-charge or double-deduct stock)
+    const reconciled = await reconcilePaidOrder({
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+    });
 
+    if (reconciled.order) {
+      return NextResponse.json({
+        success: true,
+        orderId: reconciled.order.orderId,
+        paymentStatus: reconciled.order.paymentStatus,
+        paymentMethod: reconciled.order.paymentMethod,
+        paymentReference: reconciled.order.paymentReference,
+        discountAmount: reconciled.order.discountAmount,
+        couponCode: reconciled.order.couponCode,
+        totalAmount: reconciled.order.totalAmount,
+        deliveryEta: reconciled.order.deliveryEta,
+        dispatchWindow: reconciled.order.dispatchWindow,
+        items: reconciled.order.items,
+      });
+    }
+
+    // Fallback atomic creation if worker switched in ephemeral mode before webhook hit
+    const { lineItems, discountAmount, appliedCoupon, totalAmount, hasColdChain, hasRxRequired } =
+      await calculateValidatedOrderPricing(parsed.data.items, parsed.data.couponCode, false);
+    const quote = evaluatePincodeDelivery(parsed.data.pincode, hasColdChain);
     const customerSession = await getCustomerSession();
+    const hasRxProof = Boolean(parsed.data.rxAttachment || parsed.data.rxNote?.trim());
     const orderId = `II-${Date.now().toString().slice(-6)}-${razorpay_payment_id.slice(-4).toUpperCase()}`;
 
-    await recordStoreOrder({
+    await commitAtomicDirectOrder({
       orderId,
       customerId: customerSession?.customerId,
       customerName: parsed.data.customerName,
@@ -75,15 +100,20 @@ export async function POST(request: Request) {
       cityState: parsed.data.cityState,
       pincode: parsed.data.pincode,
       email: parsed.data.email || undefined,
+      rxRequired: hasRxRequired,
       rxNote: parsed.data.rxNote || undefined,
       rxAttachment: parsed.data.rxAttachment || undefined,
+      rxVerificationStatus: !hasRxRequired ? 'NOT_REQUIRED' : hasRxProof ? 'PENDING_RX' : 'ABSENT_RX',
       couponCode: appliedCoupon,
       discountAmount,
       paymentMethod: 'Razorpay Online (UPI / Card / NetBanking)',
       paymentStatus: 'PAID',
+      razorpayOrderId: razorpay_order_id,
       paymentReference: razorpay_payment_id,
       fulfillmentStatus: 'NEW',
       totalAmount,
+      deliveryEta: quote.etaLabel,
+      dispatchWindow: quote.dispatchWindow,
       items: lineItems,
       createdAt: new Date().toISOString(),
     });
@@ -97,6 +127,8 @@ export async function POST(request: Request) {
       discountAmount,
       couponCode: appliedCoupon,
       totalAmount,
+      deliveryEta: quote.etaLabel,
+      dispatchWindow: quote.dispatchWindow,
       items: lineItems,
     });
   } catch (err) {

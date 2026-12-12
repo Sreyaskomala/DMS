@@ -75,26 +75,27 @@ export default async function Home() {
           {/* Left Store Pitch */}
           <div className="lg:col-span-6 space-y-5">
             <span className="inline-flex items-center gap-2 bg-white border border-sky-200 px-3.5 py-1 rounded-full text-xs font-semibold text-sky-900 shadow-xs">
-              Direct Diabetes Store · Free Shipping · Zero Extra Tax
+              India’s Diabetes Store &amp; Support Ecosystem · Affordability · Dignity · Belonging
             </span>
 
             <h1
               className="font-display font-extrabold text-slate-900 leading-[1.08]"
-              style={{ fontSize: 'clamp(2.15rem, 4vw, 3.4rem)' }}
+              style={{ fontSize: 'clamp(2.15rem, 4vw, 3.35rem)' }}
             >
-              Order <span className="text-sky-600">CGMs</span>,{' '}
-              <span className="text-amber-600">Insulin</span> &amp; Diabetes Meds Direct.
+              Living with <span className="text-sky-700">diabetes</span>.{' '}
+              <span className="text-amber-700">Together.</span>
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
-              Fresh sealed sensors, cold-chain insulins, and Type 1 (TD1) &amp; Type 2 medicines.
-              Add to cart, pay via UPI/Card or Pay on Delivery, and get fast 4–5 day shipping anywhere in India.
+              Order sealed CGM sensors, 2°C–8°C cold-chain insulins, and Type 1 (TD1) &amp; Type 2
+              medicines at transparent all-inclusive prices — alongside free glucose tracking, Indian
+              carb counts, emotional peer support, and government aid discovery.
             </p>
 
             <div className="flex flex-wrap gap-3 pt-1">
               <a
                 href="#cgm-bestsellers"
-                className="bg-sky-600 hover:bg-sky-700 text-white px-6 py-3.5 rounded-full font-bold text-sm inline-flex items-center gap-2 shadow-md shadow-sky-600/20"
+                className="bg-sky-700 hover:bg-sky-800 text-white px-6 py-3.5 rounded-full font-bold text-sm inline-flex items-center gap-2 shadow-md shadow-sky-700/20"
               >
                 Shop CGM Sensors <ArrowRight className="w-4 h-4" />
               </a>
@@ -104,6 +105,12 @@ export default async function Home() {
               >
                 Browse All Medicines
               </a>
+              <Link
+                href="/assist"
+                className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-5 py-3.5 rounded-full font-bold text-sm inline-flex items-center gap-2"
+              >
+                Need Help Today
+              </Link>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 pt-2 text-xs font-semibold text-slate-700">
@@ -157,8 +164,60 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* WHAT DO YOU NEED TODAY? — Vision 2030 Ecosystem Launchpad */}
+      <section id="ecosystem-pillars" className="scroll-mt-28 py-10 bg-sky-50/50 border-b border-sky-100">
+        <div className="container mx-auto px-4 sm:px-6 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+                What Do You Need Today?
+              </h2>
+              <p className="text-sm text-slate-600 mt-1">
+                Every person. Every type. Every stage — free tools &amp; community even if you never buy.
+              </p>
+            </div>
+            <Link href="/foundation" className="text-xs sm:text-sm font-bold text-sky-700 hover:underline">
+              Explore Inside Foundation →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Link href="/savings" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
+              <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Pharmacy</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Reduce Diabetes Expenses</h3>
+              <p className="text-xs text-slate-600">MRP vs direct pricing comparison, 30-day savings optimizer &amp; TS/AP cold-chain chemist locator.</p>
+            </Link>
+            <Link href="/track" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
+              <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Track</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Manage My Glucose &amp; Sensors</h3>
+              <p className="text-xs text-slate-600">Log glucose &amp; carbs, analyze Libre/iCan/Linx CSV Time-in-Range, and print doctor summaries.</p>
+            </Link>
+            <Link href="/nutrition" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
+              <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Nutrition</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Indian Food &amp; Carb Database</h3>
+              <p className="text-xs text-slate-600">Build My Plate with idli, pesarattu, biryani, roti, dal &amp; regional meals cleanly.</p>
+            </Link>
+            <Link href="/mind" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Inside Mind</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Emotional &amp; Burnout Support</h3>
+              <p className="text-xs text-slate-600">Confidential peer listening in Telugu, Hindi &amp; English + Tele MANAS 14416 helpline access.</p>
+            </Link>
+            <Link href="/access" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Inside Access</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Govt Schemes &amp; Free Insulin</h3>
+              <p className="text-xs text-slate-600">Find Jan Aushadhi Kendras, CDiC free pediatric care, Rajiv Aarogyasri &amp; NTR Vaidya Seva.</p>
+            </Link>
+            <Link href="/assist" className="bg-amber-50/70 border border-amber-200 hover:border-amber-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Inside Assist · Urgent Help</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Failed Sensor / Travel Help</h3>
+              <p className="text-xs text-slate-700">Draft Abbott/Sinocare sensor replacement claims, airport security guides &amp; urgent help.</p>
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* BESTSELLER CGM SENSORS — Photo Cards + Instant Add to Cart / Buy Now */}
-      <section id="cgm-bestsellers" className="py-12 bg-white border-b border-sky-100">
+      <section id="cgm-bestsellers" className="scroll-mt-28 py-12 bg-white border-b border-sky-100">
         <div className="container mx-auto px-4 sm:px-6 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -186,7 +245,7 @@ export default async function Home() {
       </section>
 
       {/* FULL INTERACTIVE SHOP CATALOG RIGHT ON HOME */}
-      <section id="full-store" className="py-14 bg-sky-50/35 border-b border-sky-100">
+      <section id="full-store" className="scroll-mt-28 py-14 bg-sky-50/35 border-b border-sky-100">
         <div className="container mx-auto px-4 sm:px-6 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>

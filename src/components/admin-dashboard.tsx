@@ -90,6 +90,7 @@ function emptyDraft(): StoreProduct {
     highlights: ['All Taxes & Pan-India Delivery Included', '100% Genuine Sealed Batch'],
     prescriptionRequired: false,
     coldChain: false,
+    storageTempRange: '4°C–25°C',
     image: '/store/insulin-coldchain.jpg',
     stockQty: 25,
     listed: true,
@@ -293,6 +294,30 @@ export function AdminDashboard({
     if (res.ok && data.success) {
       setOrders((prev) => prev.map((o) => (o.orderId === orderId ? data.order : o)));
       showToast(`Order ${orderId} updated to ${fulfillmentStatus}`);
+    } else {
+      showToast(data.error || 'Could not update order status');
+    }
+  };
+
+  const handleVerifyRx = async (orderId: string, decision: 'APPROVED' | 'REJECTED') => {
+    const reviewerName = prompt(
+      `Pharmacist Name for Rx ${decision} decision on ${orderId}:`,
+      adminEmail
+    );
+    if (!reviewerName) return;
+    const notes = prompt('Verification notes (optional):', '') || '';
+
+    const res = await fetch('/api/admin/orders/verify-rx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, decision, reviewerName, notes }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      setOrders((prev) => prev.map((o) => (o.orderId === orderId ? data.order : o)));
+      showToast(`Prescription ${decision} for ${orderId}`);
+    } else {
+      showToast(data.error || 'Rx verification update failed');
     }
   };
 
@@ -711,6 +736,18 @@ export function AdminDashboard({
                         <span className="px-2.5 py-0.5 rounded-full bg-white border border-sky-200 font-bold text-sky-800">
                           {ord.paymentStatus}
                         </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-bold border ${
+                            ord.rxVerificationStatus === 'APPROVED' ||
+                            ord.rxVerificationStatus === 'NOT_REQUIRED'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : ord.rxVerificationStatus === 'REJECTED'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          Rx: {ord.rxVerificationStatus}
+                        </span>
                         <span className="text-slate-500">{ord.paymentMethod}</span>
                         {ord.couponCode && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
@@ -724,8 +761,8 @@ export function AdminDashboard({
                       <p className="text-slate-600">
                         {ord.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}
                       </p>
-                      {(ord.rxNote || ord.rxAttachment) && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {ord.rxVerificationStatus !== 'NOT_REQUIRED' && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1.5">
                           {ord.rxNote && (
                             <span className="text-amber-800 font-semibold">Rx Note: {ord.rxNote}</span>
                           )}
@@ -735,9 +772,23 @@ export function AdminDashboard({
                               onClick={() => setRxPreview(ord.rxAttachment || null)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-bold cursor-pointer"
                             >
-                              <FileText className="w-3 h-3" /> View Uploaded Rx Photo
+                              <FileText className="w-3 h-3" /> View Rx Photo
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyRx(ord.orderId, 'APPROVED')}
+                            className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                          >
+                            Approve Rx
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyRx(ord.orderId, 'REJECTED')}
+                            className="px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                          >
+                            Reject Rx
+                          </button>
                         </div>
                       )}
                     </div>

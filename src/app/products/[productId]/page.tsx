@@ -346,9 +346,16 @@ export default async function ProductDetailPage({ params }: Props) {
               </div>
             </div>
 
-            <div className="bg-sky-50 border border-sky-100 rounded-3xl p-5 text-xs text-slate-600 space-y-2">
-              <p className="font-bold text-slate-900">Medical Disclaimer</p>
-              <p className="leading-relaxed">
+            <div className="bg-sky-50 border border-sky-100 rounded-3xl p-5 text-xs text-slate-600 space-y-2.5">
+              <p className="font-bold text-slate-900">Clinical Source &amp; Pack Reference</p>
+              <p>
+                <strong>Source:</strong> {clinical.packInsertSource}
+              </p>
+              <p>
+                <strong>Verification Status:</strong> {clinical.clinicalReviewStatus} (Last checked:{' '}
+                {clinical.lastVerifiedDate})
+              </p>
+              <p className="leading-relaxed border-t border-sky-200 pt-2">
                 This clinical summary is provided for patient education alongside genuine product supply.
                 Always follow your endocrinologist or physician’s prescribed dosing and titration schedule.
               </p>
