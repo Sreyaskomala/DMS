@@ -4,6 +4,14 @@ export interface RazorpaySuccessResponse {
   razorpay_signature: string;
 }
 
+export interface RazorpayFailedResponse {
+  error?: {
+    code?: string;
+    description?: string;
+    reason?: string;
+  };
+}
+
 export interface RazorpayOptions {
   key: string;
   amount: number;
@@ -16,6 +24,7 @@ export interface RazorpayOptions {
     email?: string;
     contact?: string;
   };
+  notes?: Record<string, string>;
   theme?: {
     color?: string;
   };
@@ -29,6 +38,7 @@ declare global {
   interface Window {
     Razorpay?: new (options: RazorpayOptions) => {
       open: () => void;
+      on?: (event: 'payment.failed', cb: (response: RazorpayFailedResponse) => void) => void;
     };
   }
 }

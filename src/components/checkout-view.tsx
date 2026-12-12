@@ -301,6 +301,12 @@ export function CheckoutView() {
             ondismiss: () => setSubmitting(false),
           },
         });
+        rzp.on?.('payment.failed', (failure) => {
+          setErrorMsg(
+            failure?.error?.description || 'Payment failed or was declined. You can retry with UPI or Card.'
+          );
+          setSubmitting(false);
+        });
         rzp.open();
         return;
       }
