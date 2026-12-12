@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 interface EcosystemRequestFormProps {
+  topics?: readonly { name: string; prompt: string }[];
   title: string;
   subtitle: string;
   subjectOptions: string[];
@@ -12,6 +13,7 @@ interface EcosystemRequestFormProps {
 }
 
 export function EcosystemRequestForm({
+  topics,
   title,
   subtitle,
   subjectOptions,
@@ -21,6 +23,8 @@ export function EcosystemRequestForm({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [subject, setSubject] = useState(subjectOptions[0] ?? 'Ecosystem Support');
+  const [topic, setTopic] = useState('');
+  const discussion = topics && subject === subjectOptions[0];
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [ticketId, setTicketId] = useState<string | null>(null);
@@ -38,7 +42,7 @@ export function EcosystemRequestForm({
         body: JSON.stringify({
           name: name.trim(),
           phone: phone.trim(),
-          subject,
+          subject: discussion ? `Community Connect — ${topic}` : subject,
           message: message.trim(),
         }),
       });
@@ -50,7 +54,7 @@ export function EcosystemRequestForm({
       setTicketId(data.ticket?.ticketId ?? 'Submitted');
       setMessage('');
     } catch {
-      setError('Network error while submitting request. Please call +91 98490 12345.');
+      setError('Could not confirm your request. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -65,6 +69,44 @@ export function EcosystemRequestForm({
         <h3 className="font-display text-xl font-extrabold text-slate-900">{title}</h3>
         <p className="text-xs sm:text-sm text-slate-600 mt-1">{subtitle}</p>
       </div>
+
+      <div>
+        <label htmlFor={`eco-subject-${subjectOptions[0]}`} className="block text-xs font-bold text-slate-700 mb-1">
+          Request type
+        </label>
+        <select
+          id={`eco-subject-${subjectOptions[0]}`}
+          disabled={loading}
+          value={subject}
+          onChange={(e) => { setSubject(e.target.value); setTicketId(null); }}
+          className="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-xs sm:text-sm text-slate-900"
+        >
+          {subjectOptions.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {discussion && (
+        <fieldset disabled={loading}>
+          <legend className="sr-only">Choose a discussion topic</legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {topics.map(({ name, prompt }) => (
+              <label key={name} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-sky-200 p-4 hover:border-sky-500 has-checked:border-sky-700 has-checked:bg-sky-50 focus-within:ring-2 focus-within:ring-sky-600">
+                <input type="radio" name="discussion" required value={name} checked={topic === name}
+                  onChange={() => { setTopic(name); setTicketId(null); }}
+                  className="mt-1 accent-sky-700" />
+                <span className="text-sm text-slate-600">
+                  <strong className="mb-1 block text-slate-900">{name}</strong>
+                  {prompt}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <p className="text-sm text-slate-700">
         This creates a support ticket with your name, number, topic and note. Our team aims to
@@ -120,26 +162,8 @@ export function EcosystemRequestForm({
       </div>
 
       <div>
-        <label htmlFor={`eco-subject-${subjectOptions[0]}`} className="block text-xs font-bold text-slate-700 mb-1">
-          Select Request Type
-        </label>
-        <select
-          id={`eco-subject-${subjectOptions[0]}`}
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          className="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-xs sm:text-sm text-slate-900"
-        >
-          {subjectOptions.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
         <label htmlFor={`eco-msg-${subjectOptions[0]}`} className="block text-xs font-bold text-slate-700 mb-1">
-          Preferred Language, City &amp; Brief Note *
+          {discussion && topic === 'Suggest a topic' ? 'Your topic and preferred language' : 'Language and brief note'} *
         </label>
         <textarea
           id={`eco-msg-${subjectOptions[0]}`}
@@ -147,7 +171,8 @@ export function EcosystemRequestForm({
           rows={3}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder={messagePlaceholder}
+          minLength={5}
+          placeholder={discussion && topic === 'Suggest a topic' ? 'Can we talk about travelling with diabetes in Hindi?' : messagePlaceholder}
           className="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 text-xs sm:text-sm text-slate-900"
         />
       </div>
@@ -157,7 +182,7 @@ export function EcosystemRequestForm({
         disabled={loading}
         className="inline-flex items-center gap-2 bg-sky-700 hover:bg-sky-800 disabled:bg-sky-400 text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-full cursor-pointer"
       >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : ctaLabel}
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : discussion ? 'Request an invite' : ctaLabel}
       </button>
     </form>
   );

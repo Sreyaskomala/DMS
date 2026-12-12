@@ -74,10 +74,6 @@ export default async function Home() {
         <div className="container mx-auto px-4 sm:px-6 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* Left Store Pitch */}
           <div className="lg:col-span-6 space-y-5">
-            <span className="inline-flex items-center gap-2 bg-white border border-sky-200 px-3.5 py-1 rounded-full text-xs font-semibold text-sky-900 shadow-xs">
-              India’s Diabetes Store &amp; Support Ecosystem · Affordability · Dignity · Belonging
-            </span>
-
             <h1
               className="font-display font-extrabold text-slate-900 leading-[1.08]"
               style={{ fontSize: 'clamp(2.15rem, 4vw, 3.35rem)' }}
@@ -87,9 +83,7 @@ export default async function Home() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
-              Order sealed CGM sensors, 2°C–8°C cold-chain insulins, and Type 1 (T1D) &amp; Type 2
-              medicines at transparent all-inclusive prices — alongside free glucose tracking, Indian
-              carb counts, emotional peer support, and government aid discovery.
+              Find diabetes supplies, track your glucose or talk with people who understand.
             </p>
 
             <div className="flex flex-wrap gap-3 pt-1">
@@ -164,7 +158,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* WHAT DO YOU NEED TODAY? — Vision 2030 Ecosystem Launchpad */}
       <section id="ecosystem-pillars" className="scroll-mt-28 py-10 bg-sky-50/50 border-b border-sky-100">
         <div className="container mx-auto px-4 sm:px-6 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -173,44 +166,39 @@ export default async function Home() {
                 What Do You Need Today?
               </h2>
               <p className="text-sm text-slate-600 mt-1">
-                Every person. Every type. Every stage — free tools &amp; community even if you never buy.
+                Free tools and peer support. No purchase needed.
               </p>
             </div>
-            <Link href="/foundation" className="text-xs sm:text-sm font-bold text-sky-700 hover:underline">
-              Explore Inside Foundation →
+            <Link href="/foundation" className="text-xs sm:text-sm font-bold text-sky-700 hover:underline">Sponsorships →</Link>
+            <Link href="/community" className="text-xs sm:text-sm font-bold text-sky-700 hover:underline">
+              Community Connect →
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Link href="/savings" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
-              <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Pharmacy</p>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">Reduce Diabetes Expenses</h3>
-              <p className="text-xs text-slate-600">MRP vs direct pricing comparison, 30-day savings optimizer &amp; TS/AP cold-chain chemist locator.</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Compare prices</h3>
+              <p className="text-xs text-slate-600">Estimate savings and find local pharmacies.</p>
             </Link>
             <Link href="/track" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
-              <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Track</p>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">Manage My Glucose &amp; Sensors</h3>
-              <p className="text-xs text-slate-600">Log glucose &amp; carbs, review labelled glucose CSV readings, and print doctor summaries.</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Track glucose</h3>
+              <p className="text-xs text-slate-600">Log readings or import a CSV for your next visit.</p>
             </Link>
             <Link href="/nutrition" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
-              <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Inside Nutrition</p>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">Indian Food &amp; Carb Database</h3>
-              <p className="text-xs text-slate-600">Build My Plate with idli, pesarattu, biryani, roti, dal &amp; regional meals cleanly.</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Count carbs</h3>
+              <p className="text-xs text-slate-600">Build a plate with familiar Indian foods.</p>
             </Link>
             <Link href="/mind" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Inside Mind</p>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">Emotional &amp; Burnout Support</h3>
-              <p className="text-xs text-slate-600">Confidential peer listening in Telugu, Hindi &amp; English + Tele MANAS 14416 helpline access.</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Talk to someone</h3>
+              <p className="text-xs text-slate-600">Find peer support, counselling and urgent help.</p>
             </Link>
             <Link href="/access" className="bg-white border border-sky-100 hover:border-sky-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Inside Access</p>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">Govt Schemes &amp; Free Insulin</h3>
-              <p className="text-xs text-slate-600">Find Jan Aushadhi Kendras, CDiC free pediatric care, Rajiv Aarogyasri &amp; NTR Vaidya Seva.</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Find financial help</h3>
+              <p className="text-xs text-slate-600">Check eligibility for free or subsidised care.</p>
             </Link>
             <Link href="/assist" className="bg-amber-50/70 border border-amber-200 hover:border-amber-400 rounded-2xl p-5 space-y-1.5 shadow-xs">
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Inside Assist · Urgent Help</p>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">Failed Sensor / Travel Help</h3>
-              <p className="text-xs text-slate-700">Draft Abbott/Sinocare sensor replacement claims, airport security guides &amp; urgent help.</p>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">Sensor and travel help</h3>
+              <p className="text-xs text-slate-700">Draft a replacement request or prepare for a trip.</p>
             </Link>
           </div>
         </div>

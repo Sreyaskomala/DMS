@@ -14,15 +14,11 @@ export default function AccessPage() {
     <div className="bg-transparent py-10 sm:py-14">
       <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
         <div className="space-y-2 max-w-3xl">
-          <span className="inline-block bg-white border border-sky-200 text-sky-900 text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full">
-            Pillar 11 · Inside Access — Government Schemes &amp; Aid Directory
-          </span>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
-            Free &amp; Subsidized Diabetes Care Programs Across India
+            Free and subsidised diabetes care
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Whether or not you ever buy from our pharmacy, nobody in India should go without
-            insulin because they didn’t know where free assistance existed.
+            Check eligibility and find out how to apply for assistance in India.
           </p>
         </div>
 

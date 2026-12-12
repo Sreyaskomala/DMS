@@ -4,7 +4,7 @@ import { ArrowRight, MapPin, ShieldCheck, Snowflake, Truck } from 'lucide-react'
 import { ALL_STORE_PRODUCTS, SITE_URL } from '@/lib/store-catalog';
 
 export const metadata: Metadata = {
-  title: 'About Insulin Inside — India’s Dedicated Diabetes Care & CGM Ecosystem',
+  title: 'About Insulin Inside — Diabetes supplies and support in India',
   description:
     'Learn how Insulin Inside combines transparent CGM & insulin supply (21 verified products across sensors, cold-chain insulins, oral meds, needles & coolers) with patient-led support across India.',
   alternates: { canonical: `${SITE_URL}/about` },
@@ -35,18 +35,12 @@ export default function AboutPage() {
     <div className="min-h-screen pt-14 pb-24">
       <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-12">
         <div className="text-center max-w-3xl mx-auto space-y-5">
-          <span className="inline-flex items-center gap-2 bg-white border border-sky-200 text-sky-800 px-4 py-1.5 rounded-full text-xs font-semibold shadow-xs">
-            About Insulin Inside
-          </span>
           <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-slate-900 leading-tight">
-            India’s Dedicated <span className="text-sky-700">Diabetes Store</span> &amp;{' '}
-            <span className="text-amber-700">Support Ecosystem</span>
+            About Insulin Inside
           </h1>
           <p className="text-lg text-slate-600 leading-relaxed">
-            Built for people living with Type 1 Diabetes (T1D / TD1) and Type 2 Diabetes (T2D)—uniting{' '}
-            {productCount} verified products (4 CGMs, 8 cold-chain insulins, 4 oral therapies, 2
-            testing/injection essentials, and 3 cooling &amp; hypo kits) alongside free expense,
-            nutrition, tracking, and peer-support tools.
+            Compare {productCount} diabetes products, track your glucose or find peer support.
+            Our tools are free to use without a purchase.
           </p>
         </div>
 
@@ -103,7 +97,7 @@ export default function AboutPage() {
         <div className="bg-gradient-to-br from-sky-700 via-sky-800 to-[#0B2A4A] rounded-[2rem] p-8 sm:p-12 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <h2 className="font-display font-extrabold text-2xl sm:text-3xl">
-              Explore Our Diabetes Store &amp; Free Ecosystem Tools
+              Explore the store and free tools
             </h2>
             <p className="text-sky-100 text-sm sm:text-base">
               Shop FreeStyle Libre 2 Plus, FreeStyle Libre 14-day, Sinocare iCan i6, Linx CGM, and

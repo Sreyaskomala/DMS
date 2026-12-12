@@ -14,15 +14,11 @@ export default function AssistPage() {
     <div className="bg-transparent py-10 sm:py-14">
       <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
         <div className="space-y-2 max-w-3xl">
-          <span className="inline-block bg-white border border-sky-200 text-sky-900 text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full">
-            Pillar 09 · Inside Assist — I Need Help Today
-          </span>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
-            Immediate Help When Sensors Fail or Supplies Run Out
+            Sensor and travel help
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Built from lived Type 1 experience — generate manufacturer CGM replacement requests,
-            locate urgent cold-chain reserves, or get clear travel documentation steps.
+            Draft a sensor replacement request, check travel documents or ask about supplies.
           </p>
         </div>
 

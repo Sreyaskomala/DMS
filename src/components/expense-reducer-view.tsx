@@ -288,7 +288,7 @@ export function ExpenseReducerView() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-2xl font-extrabold text-slate-900">
-              Transparent Price Comparison Engine (India)
+              Compare prices
             </h2>
             <p className="text-sm text-slate-600 mt-1">
               Manufacturer MRP vs Insulin Inside Direct Price — GST &amp; Pan-India courier included.

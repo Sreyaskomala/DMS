@@ -14,15 +14,11 @@ export default function InsideTrackPage() {
     <div className="bg-transparent py-10 sm:py-14">
       <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
         <div className="space-y-2 max-w-3xl">
-          <span className="inline-block bg-white border border-sky-200 text-sky-900 text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full">
-            Pillar 07 · Inside Track Personal Health Hub
-          </span>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
-            Inside Track: Understand Your Glucose &amp; Daily Patterns
+            Glucose tracker
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Keep your glucose readings, CSV reading summaries, food &amp; activity diary,
-            sensor expiry countdown, and doctor consultation report organized in one place.
+            Log readings, review a CSV or print a summary for your next appointment.
           </p>
         </div>
 

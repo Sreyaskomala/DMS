@@ -47,9 +47,7 @@ export function SiteFooter() {
               </div>
             </div>
             <p className="text-slate-300 text-sm leading-relaxed">
-              Dedicated direct-to-patient store for Continuous Glucose Monitors (FreeStyle Libre 2
-              Plus, FreeStyle Libre, Sinocare iCan i6, Linx CGM), cold-chain insulins, and Type 1
-              (TD1) &amp; Type 2 diabetes medicines across India.
+              Diabetes supplies, free tools and peer support across India.
             </p>
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300">
               <ShieldCheck className="w-4 h-4" /> All Taxes Included · 4–5 Working Day Delivery
@@ -73,7 +71,7 @@ export function SiteFooter() {
 
           <div>
             <h4 className="font-bold text-xs uppercase tracking-[0.18em] text-sky-300 mb-4">
-              Support Ecosystem &amp; Tools
+              Tools and support
             </h4>
             <ul className="space-y-2 text-sm text-slate-300">
               <li>
@@ -83,7 +81,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/track" className="hover:text-amber-300">
-                  Inside Track (CGM &amp; Glucose Diary)
+                  Glucose tracker
                 </Link>
               </li>
               <li>
@@ -93,17 +91,17 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/mind" className="hover:text-amber-300">
-                  Inside Mind (Burnout &amp; Peer Support)
+                  Emotional support
                 </Link>
               </li>
               <li>
                 <Link href="/community" className="hover:text-amber-300">
-                  Community Circles &amp; Buddy Program
+                  Community Connect
                 </Link>
               </li>
               <li>
                 <Link href="/assist" className="hover:text-amber-300">
-                  Inside Assist (Sensor Replacement)
+                  Sensor and travel help
                 </Link>
               </li>
               <li>
@@ -113,12 +111,12 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/foundation" className="hover:text-amber-300">
-                  Inside Foundation (Sponsor a Life)
+                  Diabetes sponsorships
                 </Link>
               </li>
               <li>
                 <Link href="/kids" className="hover:text-amber-300">
-                  Inside Kids (School &amp; Parent Support)
+                  Diabetes at school
                 </Link>
               </li>
             </ul>

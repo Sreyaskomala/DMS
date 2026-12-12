@@ -16,15 +16,11 @@ export default function KidsPage() {
     <div className="bg-transparent py-10 sm:py-14">
       <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
         <div className="space-y-2 max-w-3xl">
-          <span className="inline-block bg-white border border-sky-200 text-sky-900 text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full">
-            Pillar 10 · Inside Kids — Pediatric &amp; School Support
-          </span>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
-            Supporting Children With Diabetes &amp; Their Parents Safely
+            Diabetes at school
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Helping families explain Type 1 diabetes to school teachers, prepare safe exam/picnic
-            kits, connect with parent mentors, and access pediatric financial assistance.
+            Plan for school trips and exams, or ask to speak with another parent.
           </p>
         </div>
 
@@ -70,8 +66,8 @@ export default function KidsPage() {
         </div>
 
         <EcosystemRequestForm
-          title="Connect With a Parent Mentor or Request School Awareness Materials"
-          subtitle="All pediatric support requests are strictly guardian-mediated."
+          title="Parent mentors and school resources"
+          subtitle="A parent or guardian must send this request."
           subjectOptions={[
             'Inside Kids — Parent Mentor Connection',
             'Inside Kids — Teacher & School Awareness Pack',
