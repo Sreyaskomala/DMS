@@ -19,6 +19,15 @@ interface CartContextValue {
   clearCart: () => void;
   totalItems: number;
   subtotal: number;
+  // Wishlist, Compare, Quick View & Recently Viewed (Aqverin/Medibazar features)
+  wishlistIds: string[];
+  toggleWishlist: (productId: string) => void;
+  compareProducts: StoreProduct[];
+  toggleCompare: (product: StoreProduct) => void;
+  clearCompare: () => void;
+  quickViewProduct: StoreProduct | null;
+  openQuickView: (product: StoreProduct) => void;
+  closeQuickView: () => void;
 }
 
 const CartContext = createContext<CartContextValue>({
@@ -32,39 +41,62 @@ const CartContext = createContext<CartContextValue>({
   clearCart: () => {},
   totalItems: 0,
   subtotal: 0,
+  wishlistIds: [],
+  toggleWishlist: () => {},
+  compareProducts: [],
+  toggleCompare: () => {},
+  clearCompare: () => {},
+  quickViewProduct: null,
+  openQuickView: () => {},
+  closeQuickView: () => {},
 });
 
 export function useCart() {
   return useContext(CartContext);
 }
 
-const STORAGE_KEY = 'insulin-inside-cart-v1';
+const CART_KEY = 'insulin-inside-cart-v1';
+const WISHLIST_KEY = 'insulin-inside-wishlist-v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [compareProducts, setCompareProducts] = useState<StoreProduct[]>([]);
+  const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setItems(parsed);
-        }
+      const savedCart = localStorage.getItem(CART_KEY);
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed)) setItems(parsed);
+      }
+      const savedWish = localStorage.getItem(WISHLIST_KEY);
+      if (savedWish) {
+        const parsed = JSON.parse(savedWish);
+        if (Array.isArray(parsed)) setWishlistIds(parsed);
       }
     } catch {
-      // Ignore invalid stored cart
+      // Ignore invalid localStorage
     }
   }, []);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      localStorage.setItem(CART_KEY, JSON.stringify(items));
     } catch {
-      // Ignore storage quota errors
+      // Ignore quota errors
     }
   }, [items]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlistIds));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [wishlistIds]);
 
   const addItem = (product: StoreProduct, qty = 1, openDrawer = true) => {
     setItems((prev) => {
@@ -97,6 +129,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
+  const toggleWishlist = (productId: string) => {
+    setWishlistIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+  };
+
+  const toggleCompare = (product: StoreProduct) => {
+    setCompareProducts((prev) => {
+      if (prev.some((p) => p.id === product.id)) {
+        return prev.filter((p) => p.id !== product.id);
+      }
+      if (prev.length >= 4) {
+        return [...prev.slice(1), product];
+      }
+      return [...prev, product];
+    });
+  };
+
+  const clearCompare = () => setCompareProducts([]);
+
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
@@ -113,6 +165,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         totalItems,
         subtotal,
+        wishlistIds,
+        toggleWishlist,
+        compareProducts,
+        toggleCompare,
+        clearCompare,
+        quickViewProduct,
+        openQuickView: (p) => setQuickViewProduct(p),
+        closeQuickView: () => setQuickViewProduct(null),
       }}
     >
       {children}

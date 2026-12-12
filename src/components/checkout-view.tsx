@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -13,8 +13,10 @@ import {
   ShoppingBag,
   Smartphone,
   Snowflake,
+  Tag,
   Trash2,
   Truck,
+  Upload,
   Wallet,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
@@ -26,13 +28,14 @@ interface ConfirmedReceipt {
   paymentStatus: string;
   paymentMethod: string;
   paymentReference?: string;
+  discountAmount?: number;
+  couponCode?: string;
   totalAmount: number;
   customerName: string;
   address: string;
   cityState: string;
   pincode: string;
   mobile: string;
-  rxNote?: string;
   items: { id: string; name: string; quantity: number; unitPrice: number; lineTotal: number }[];
 }
 
@@ -48,6 +51,32 @@ function loadRazorpayScript(): Promise<boolean> {
   });
 }
 
+function compressPrescriptionImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = document.createElement('img');
+      img.onload = () => {
+        const maxDim = 900;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(String(reader.result));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => reject(new Error('Invalid prescription image'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function CheckoutView() {
   const { items, subtotal, totalItems, updateQty, removeItem, clearCart } = useCart();
 
@@ -58,6 +87,14 @@ export function CheckoutView() {
   const [cityState, setCityState] = useState('Hyderabad, Telangana');
   const [pincode, setPincode] = useState('');
   const [rxNote, setRxNote] = useState('');
+  const [rxAttachment, setRxAttachment] = useState<string>('');
+  const [rxFileName, setRxFileName] = useState<string>('');
+
+  // Coupons
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(null);
+  const [couponMsg, setCouponMsg] = useState('');
+
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>('online');
   const [upiModeShown, setUpiModeShown] = useState<{
     upiId: string;
@@ -69,9 +106,53 @@ export function CheckoutView() {
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmed, setConfirmed] = useState<ConfirmedReceipt | null>(null);
 
+  useEffect(() => {
+    fetch('/api/customer/me')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.authenticated && data.customer) {
+          setName((prev) => prev || data.customer.name || '');
+          setMobile((prev) => prev || data.customer.mobile || '');
+          setEmail((prev) => prev || data.customer.email || '');
+          setAddress((prev) => prev || data.customer.savedAddress || '');
+          if (data.customer.cityState) setCityState(data.customer.cityState);
+          if (data.customer.pincode) setPincode(data.customer.pincode);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const hasRxItems = items.some((i) => i.product.prescriptionRequired);
   const hasColdChain = items.some((i) => i.product.coldChain);
-  const isPriorityCorridor = pincode.startsWith('50') || pincode.startsWith('53') || pincode.startsWith('52');
+  const isPriorityCorridor =
+    pincode.startsWith('50') || pincode.startsWith('53') || pincode.startsWith('52');
+  const discountAmount = appliedCoupon?.discountAmount ?? 0;
+  const finalPayable = Math.max(1, subtotal - discountAmount);
+
+  const handleApplyCoupon = async () => {
+    setCouponMsg('');
+    if (!couponInput.trim() || items.length === 0) return;
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: couponInput.trim(),
+          items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
+        }),
+      });
+      const data = await res.json();
+      if (data.valid && data.code) {
+        setAppliedCoupon({ code: data.code, discountAmount: data.discountAmount });
+        setCouponMsg(data.message);
+      } else {
+        setAppliedCoupon(null);
+        setCouponMsg(data.message || 'Invalid promo code.');
+      }
+    } catch {
+      setCouponMsg('Could not check coupon right now.');
+    }
+  };
 
   const finalizeDirectOrder = async (mode: 'upi' | 'cod', txnRef?: string) => {
     const res = await fetch('/api/orders', {
@@ -85,6 +166,8 @@ export function CheckoutView() {
         mobile: mobile.trim(),
         email: email.trim(),
         rxNote: rxNote.trim(),
+        rxAttachment: rxAttachment || undefined,
+        couponCode: appliedCoupon?.code || undefined,
         paymentMethod: mode,
         upiTxnRef: txnRef?.trim() || '',
         items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
@@ -101,13 +184,14 @@ export function CheckoutView() {
       paymentStatus: data.paymentStatus,
       paymentMethod: data.paymentMethod,
       paymentReference: data.paymentReference,
+      discountAmount: data.discountAmount,
+      couponCode: data.couponCode,
       totalAmount: data.totalAmount,
       customerName: name.trim(),
       address: address.trim(),
       cityState: cityState.trim(),
       pincode: pincode.trim(),
       mobile: mobile.trim(),
-      rxNote: rxNote.trim(),
       items: data.items,
     });
     setUpiModeShown(null);
@@ -134,11 +218,11 @@ export function CheckoutView() {
         return;
       }
 
-      // Online payment requested: ask server if Razorpay live mode or direct UPI mode is active
       const createRes = await fetch('/api/payment/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          couponCode: appliedCoupon?.code || undefined,
           items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
         }),
       });
@@ -180,6 +264,8 @@ export function CheckoutView() {
                   mobile: mobile.trim(),
                   email: email.trim(),
                   rxNote: rxNote.trim(),
+                  rxAttachment: rxAttachment || undefined,
+                  couponCode: appliedCoupon?.code || undefined,
                   items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
                 }),
               });
@@ -194,18 +280,19 @@ export function CheckoutView() {
                 paymentStatus: verifyData.paymentStatus,
                 paymentMethod: verifyData.paymentMethod,
                 paymentReference: verifyData.paymentReference,
+                discountAmount: verifyData.discountAmount,
+                couponCode: verifyData.couponCode,
                 totalAmount: verifyData.totalAmount,
                 customerName: name.trim(),
                 address: address.trim(),
                 cityState: cityState.trim(),
                 pincode: pincode.trim(),
                 mobile: mobile.trim(),
-                rxNote: rxNote.trim(),
                 items: verifyData.items,
               });
               clearCart();
             } catch {
-              setErrorMsg('Payment verified failed on network. Save your Razorpay payment ID.');
+              setErrorMsg('Payment verification failed on network. Save your payment reference.');
             } finally {
               setSubmitting(false);
             }
@@ -218,7 +305,6 @@ export function CheckoutView() {
         return;
       }
 
-      // Direct UPI checkout step when Razorpay keys are not set yet
       setUpiModeShown({
         upiId: createData.upiId,
         receipt: createData.receipt,
@@ -256,6 +342,7 @@ export function CheckoutView() {
         `Items:\n${confirmed.items
           .map((i) => `- ${i.name} x ${i.quantity} = Rs.${i.lineTotal}`)
           .join('\n')}\n` +
+        `${confirmed.discountAmount ? `Discount (${confirmed.couponCode}): -Rs.${confirmed.discountAmount}\n` : ''}` +
         `Total: Rs.${confirmed.totalAmount}`
     );
 
@@ -281,7 +368,7 @@ export function CheckoutView() {
               {confirmed.paymentStatus === 'PAID'
                 ? 'Paid Online'
                 : confirmed.paymentStatus === 'UPI_PAYMENT_SUBMITTED'
-                ? 'UPI Paid / Verifying'
+                ? 'UPI Submitted / Verifying'
                 : 'Pay on Delivery (COD)'}
             </span>
           </div>
@@ -326,6 +413,12 @@ export function CheckoutView() {
                   </p>
                 </div>
               ))}
+              {confirmed.discountAmount ? (
+                <div className="py-2.5 flex justify-between text-xs font-bold text-emerald-700">
+                  <span>Promo Code ({confirmed.couponCode})</span>
+                  <span>-₹{confirmed.discountAmount.toLocaleString('en-IN')}</span>
+                </div>
+              ) : null}
             </div>
             <div className="bg-sky-50 px-4 py-3.5 border-t border-sky-100 flex justify-between font-bold text-slate-900 text-base">
               <span>Total Paid / Payable (Incl. GST &amp; Shipping)</span>
@@ -404,10 +497,14 @@ export function CheckoutView() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: Delivery Form + Payment */}
         <form onSubmit={handleCheckoutSubmit} className="lg:col-span-7 space-y-6">
           <div className="bg-white border border-sky-100 rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
-            <h2 className="font-display font-bold text-lg text-slate-900">1. Shipping Details</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-lg text-slate-900">1. Shipping Details</h2>
+              <Link href="/login" className="text-xs font-semibold text-sky-700 hover:underline">
+                Sign in for saved address →
+              </Link>
+            </div>
 
             {errorMsg && (
               <div className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3">
@@ -428,7 +525,9 @@ export function CheckoutView() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mobile Number (WhatsApp) *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Mobile Number (WhatsApp) *
+                </label>
                 <input
                   type="tel"
                   required
@@ -441,7 +540,9 @@ export function CheckoutView() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Complete Street Address *</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Complete Street Address *
+              </label>
               <textarea
                 rows={2}
                 required
@@ -498,22 +599,43 @@ export function CheckoutView() {
             )}
 
             {hasRxItems && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-1.5">
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
                 <p className="text-xs font-bold text-amber-900">
-                  Doctor / Clinic Name (Prescription verified on WhatsApp before dispatch)
+                  Schedule H Prescription Upload (Required before dispatch for Insulins / Rx Tablets)
                 </p>
-                <input
-                  type="text"
-                  value={rxNote}
-                  onChange={(e) => setRxNote(e.target.value)}
-                  placeholder="Optional: Doctor or clinic name"
-                  className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-sky-500"
-                />
+                <div className="grid sm:grid-cols-12 gap-2.5 items-center">
+                  <div className="sm:col-span-7">
+                    <input
+                      type="text"
+                      value={rxNote}
+                      onChange={(e) => setRxNote(e.target.value)}
+                      placeholder="Prescribing Doctor / Clinic Name (Optional)"
+                      className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-sky-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="w-full py-2 px-3 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-amber-100/50">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span className="truncate">{rxFileName || 'Upload Rx Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const dataUrl = await compressPrescriptionImage(file);
+                          setRxAttachment(dataUrl);
+                          setRxFileName(file.name);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
           </div>
 
-          {/* 2. Payment Selector */}
           <div className="bg-white border border-sky-100 rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
             <h2 className="font-display font-bold text-lg text-slate-900">2. Payment Method</h2>
 
@@ -615,14 +737,14 @@ export function CheckoutView() {
                 {submitting
                   ? 'Processing Order...'
                   : paymentChoice === 'online'
-                  ? `Pay Now · ₹${subtotal.toLocaleString('en-IN')}`
-                  : `Place COD Order · ₹${subtotal.toLocaleString('en-IN')}`}
+                  ? `Pay Now · ₹${finalPayable.toLocaleString('en-IN')}`
+                  : `Place COD Order · ₹${finalPayable.toLocaleString('en-IN')}`}
               </button>
             )}
           </div>
         </form>
 
-        {/* Right: Order Bag Summary */}
+        {/* Right Order Summary */}
         <aside className="lg:col-span-5 bg-white border border-sky-100 rounded-3xl p-6 shadow-xs space-y-5 lg:sticky lg:top-28">
           <div className="flex items-center justify-between border-b border-sky-100 pb-3">
             <h2 className="font-display font-bold text-base text-slate-900">
@@ -633,7 +755,7 @@ export function CheckoutView() {
             </Link>
           </div>
 
-          <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+          <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
             {items.map(({ product, quantity }) => (
               <div
                 key={product.id}
@@ -685,6 +807,36 @@ export function CheckoutView() {
             ))}
           </div>
 
+          {/* Promo Code */}
+          <div className="border-t border-sky-100 pt-4 space-y-2">
+            <div className="flex items-center gap-2">
+              <Tag className="w-4 h-4 text-sky-600 shrink-0" />
+              <input
+                type="text"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                placeholder="Have a promo code?"
+                className="flex-1 rounded-xl border border-sky-200 bg-sky-50/40 px-3 py-2 text-xs font-mono uppercase outline-none focus:border-sky-500"
+              />
+              <button
+                type="button"
+                onClick={handleApplyCoupon}
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+            {couponMsg && (
+              <p
+                className={`text-xs font-semibold ${
+                  appliedCoupon ? 'text-emerald-700' : 'text-rose-600'
+                }`}
+              >
+                {couponMsg}
+              </p>
+            )}
+          </div>
+
           <div className="space-y-2 text-xs border-t border-sky-100 pt-4">
             <div className="flex justify-between text-slate-600">
               <span>GST &amp; Taxes</span>
@@ -702,9 +854,15 @@ export function CheckoutView() {
                 <span>Included</span>
               </div>
             )}
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-emerald-700 font-bold">
+                <span>Promo ({appliedCoupon?.code})</span>
+                <span>-₹{discountAmount.toLocaleString('en-IN')}</span>
+              </div>
+            )}
             <div className="border-t border-sky-100 pt-3 flex justify-between font-bold text-slate-900 text-base">
               <span>Total Payable</span>
-              <span className="font-mono text-sky-700">₹{subtotal.toLocaleString('en-IN')}</span>
+              <span className="font-mono text-sky-700">₹{finalPayable.toLocaleString('en-IN')}</span>
             </div>
           </div>
         </aside>

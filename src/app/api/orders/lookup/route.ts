@@ -1,14 +1,21 @@
 import { NextResponse } from 'next/server';
-import { lookupCustomerOrders } from '@/lib/inventory-store';
+import { getAllTickets, lookupCustomerOrders } from '@/lib/inventory-store';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get('q') || '';
-  if (q.trim().length < 4) {
-    return NextResponse.json({ orders: [] });
+  const q = (searchParams.get('q') || '').trim();
+  if (q.length < 4) {
+    return NextResponse.json({ orders: [], tickets: [] });
   }
-  const orders = await lookupCustomerOrders(q);
-  // Mask street address for public lookup, keep safe delivery ETA/status
+
+  const [orders, allTickets] = await Promise.all([
+    lookupCustomerOrders(q),
+    getAllTickets(),
+  ]);
+
+  const lower = q.toLowerCase();
+  const digits = q.replace(/\D/g, '').slice(-10);
+
   const safeOrders = orders.map((o) => ({
     orderId: o.orderId,
     customerName: o.customerName,
@@ -21,5 +28,21 @@ export async function GET(request: Request) {
     items: o.items,
     createdAt: o.createdAt,
   }));
-  return NextResponse.json({ orders: safeOrders });
+
+  const safeTickets = allTickets
+    .filter(
+      (t) =>
+        t.ticketId.toLowerCase() === lower ||
+        (digits.length >= 4 && t.phone.replace(/\D/g, '').endsWith(digits))
+    )
+    .map((t) => ({
+      ticketId: t.ticketId,
+      subject: t.subject,
+      status: t.status,
+      adminReply: t.adminReply || '',
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+    }));
+
+  return NextResponse.json({ orders: safeOrders, tickets: safeTickets });
 }

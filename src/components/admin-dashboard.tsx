@@ -7,15 +7,19 @@ import { useRouter } from 'next/navigation';
 import {
   Check,
   Copy,
+  Database,
   Download,
   Edit3,
   Eye,
   EyeOff,
+  FileText,
   LogOut,
+  MessageSquare,
   Package,
   Plus,
   Search,
   ShoppingBag,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -25,7 +29,11 @@ import type {
   StoreCategory,
   StoreProduct,
 } from '@/lib/store-catalog';
-import type { StoreOrderRecord } from '@/lib/inventory-store';
+import type {
+  CouponRecord,
+  StoreOrderRecord,
+  SupportTicketRecord,
+} from '@/lib/inventory-store';
 
 const CATEGORIES: StoreCategory[] = [
   'CGM Sensors',
@@ -53,10 +61,7 @@ function compressFileToDataUrl(file: File): Promise<string> {
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
+        if (!ctx) return resolve(String(reader.result));
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -96,17 +101,26 @@ function emptyDraft(): StoreProduct {
 
 export function AdminDashboard({
   adminEmail,
+  persistenceMode,
   initialProducts,
   initialOrders,
+  initialTickets,
+  initialCoupons,
 }: {
   adminEmail: string;
+  persistenceMode: 'supabase' | 'kv' | 'ephemeral';
   initialProducts: StoreProduct[];
   initialOrders: StoreOrderRecord[];
+  initialTickets: SupportTicketRecord[];
+  initialCoupons: CouponRecord[];
 }) {
   const router = useRouter();
   const [products, setProducts] = useState<StoreProduct[]>(initialProducts);
   const [orders, setOrders] = useState<StoreOrderRecord[]>(initialOrders);
-  const [tab, setTab] = useState<'inventory' | 'orders'>('inventory');
+  const [tickets, setTickets] = useState<SupportTicketRecord[]>(initialTickets);
+  const [coupons, setCoupons] = useState<CouponRecord[]>(initialCoupons);
+
+  const [tab, setTab] = useState<'inventory' | 'orders' | 'tickets' | 'coupons'>('inventory');
   const [search, setSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'low' | 'out'>('all');
   const [toast, setToast] = useState<string>('');
@@ -114,6 +128,16 @@ export function AdminDashboard({
   const [editing, setEditing] = useState<StoreProduct | null>(null);
   const [isNewModal, setIsNewModal] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [rxPreview, setRxPreview] = useState<string | null>(null);
+
+  // Coupon form state
+  const [couponCode, setCouponCode] = useState('');
+  const [couponType, setCouponType] = useState<'flat' | 'percent'>('flat');
+  const [couponVal, setCouponVal] = useState(100);
+  const [couponMin, setCouponMin] = useState(1000);
+
+  // Ticket reply draft map
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -160,15 +184,13 @@ export function AdminDashboard({
       }
       setProducts((prev) => prev.map((p) => (p.id === productId ? data.product : p)));
       showToast(`Saved ${data.product.name}`);
-    } catch {
-      showToast('Network error saving product');
     } finally {
       setSavingId(null);
     }
   };
 
   const handleDeleteProduct = async (productId: string, name: string) => {
-    if (!confirm(`Delete "${name}" from store catalog?`)) return;
+    if (!confirm(`Delete "${name}" from catalog?`)) return;
     setSavingId(productId);
     try {
       const res = await fetch(`/api/admin/products/${encodeURIComponent(productId)}`, {
@@ -220,7 +242,7 @@ export function AdminDashboard({
   const handleCopyStockSummary = async () => {
     const lines = [
       '*Insulin Inside — Live Inventory & Price List*',
-      `Total Products Listed: ${stats.listedCount} | Total Units Ready: ${stats.totalUnits}`,
+      `Listed SKUs: ${stats.listedCount} | Total Units Ready: ${stats.totalUnits}`,
       '',
       ...products
         .filter((p) => p.listed !== false)
@@ -232,7 +254,7 @@ export function AdminDashboard({
     await navigator.clipboard.writeText(lines.join('\n')).catch(() => {});
     setCopiedStock(true);
     setTimeout(() => setCopiedStock(false), 2500);
-    showToast('Copied live available quantity summary to clipboard');
+    showToast('Copied live inventory summary to clipboard');
   };
 
   const handleExportCsv = () => {
@@ -270,13 +292,61 @@ export function AdminDashboard({
     const data = await res.json();
     if (res.ok && data.success) {
       setOrders((prev) => prev.map((o) => (o.orderId === orderId ? data.order : o)));
-      showToast(`Order ${orderId} marked ${fulfillmentStatus}`);
+      showToast(`Order ${orderId} updated to ${fulfillmentStatus}`);
+    }
+  };
+
+  const handleSaveTicket = async (
+    ticketId: string,
+    status: SupportTicketRecord['status'],
+    adminReply: string
+  ) => {
+    const res = await fetch('/api/admin/tickets', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticketId, status, adminReply }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      setTickets((prev) => prev.map((t) => (t.ticketId === ticketId ? data.ticket : t)));
+      showToast(`Ticket ${ticketId} saved`);
+    }
+  };
+
+  const handleAddCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couponCode.trim()) return;
+    const res = await fetch('/api/admin/coupons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: couponCode.trim().toUpperCase(),
+        discountType: couponType,
+        value: Number(couponVal),
+        minOrder: Number(couponMin),
+        active: true,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      setCoupons((prev) => [data.coupon, ...prev.filter((c) => c.code !== data.coupon.code)]);
+      setCouponCode('');
+      showToast(`Coupon ${data.coupon.code} created`);
+    }
+  };
+
+  const handleDeleteCoupon = async (code: string) => {
+    const res = await fetch(`/api/admin/coupons?code=${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      setCoupons((prev) => prev.filter((c) => c.code !== code));
+      showToast(`Deleted coupon ${code}`);
     }
   };
 
   const handleSignOut = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
     router.refresh();
   };
 
@@ -291,14 +361,28 @@ export function AdminDashboard({
 
         {/* Header */}
         <header className="bg-white border border-sky-100 rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-mono font-bold text-sky-700">
-              <span>ADMIN PORTAL</span>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-sky-700">
+              <span>ADMIN CONSOLE</span>
               <span>·</span>
               <span>{adminEmail}</span>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] ${
+                  persistenceMode === 'ephemeral'
+                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}
+              >
+                <Database className="w-3 h-3" />
+                {persistenceMode === 'supabase'
+                  ? 'Supabase Connected'
+                  : persistenceMode === 'kv'
+                  ? 'Redis KV Connected'
+                  : 'Worker Memory (Add SUPABASE_URL or KV_REST_API_URL for permanent DB)'}
+              </span>
             </div>
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 mt-1">
-              Inventory, Product Images &amp; Orders
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">
+              Store Operations Dashboard
             </h1>
           </div>
 
@@ -333,12 +417,12 @@ export function AdminDashboard({
               onClick={handleSignOut}
               className="px-3.5 py-2.5 rounded-full border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" /> Logout
+              <LogOut className="w-3.5 h-3.5" /> Lock
             </button>
           </div>
         </header>
 
-        {/* Overview KPIs */}
+        {/* KPI Cards */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-sky-100 rounded-2xl p-4 shadow-xs">
             <p className="text-xs font-semibold text-slate-500">Listed Products</p>
@@ -358,9 +442,9 @@ export function AdminDashboard({
           </div>
         </section>
 
-        {/* Tabs */}
+        {/* Navigation Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex bg-white border border-sky-100 p-1 rounded-2xl text-xs font-bold">
+          <div className="inline-flex flex-wrap bg-white border border-sky-100 p-1 rounded-2xl text-xs font-bold gap-1">
             <button
               type="button"
               onClick={() => setTab('inventory')}
@@ -368,7 +452,7 @@ export function AdminDashboard({
                 tab === 'inventory' ? 'bg-sky-600 text-white' : 'text-slate-600'
               }`}
             >
-              <Package className="w-3.5 h-3.5" /> Catalog &amp; Stock ({products.length})
+              <Package className="w-3.5 h-3.5" /> Inventory ({products.length})
             </button>
             <button
               type="button"
@@ -379,16 +463,34 @@ export function AdminDashboard({
             >
               <ShoppingBag className="w-3.5 h-3.5" /> Orders ({orders.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setTab('tickets')}
+              className={`px-4 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer ${
+                tab === 'tickets' ? 'bg-sky-600 text-white' : 'text-slate-600'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" /> Support ({tickets.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('coupons')}
+              className={`px-4 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer ${
+                tab === 'coupons' ? 'bg-sky-600 text-white' : 'text-slate-600'
+              }`}
+            >
+              <Tag className="w-3.5 h-3.5" /> Promos ({coupons.length})
+            </button>
           </div>
 
           <Link href="/" className="text-xs font-bold text-sky-700 hover:text-amber-600">
-            View Live Storefront →
+            Open Storefront →
           </Link>
         </div>
 
-        {tab === 'inventory' ? (
+        {/* TAB 1: INVENTORY */}
+        {tab === 'inventory' && (
           <div className="bg-white border border-sky-100 rounded-3xl p-4 sm:p-6 shadow-xs space-y-5">
-            {/* Filters */}
             <div className="flex flex-col md:flex-row gap-3 justify-between">
               <div className="relative flex-1 max-w-md">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
@@ -405,7 +507,7 @@ export function AdminDashboard({
                   [
                     ['all', 'All'],
                     ['in', 'In Stock (>8)'],
-                    ['low', 'Low Stock (1–8)'],
+                    ['low', 'Low (1–8)'],
                     ['out', 'Out of Stock (0)'],
                   ] as const
                 ).map(([key, label]) => (
@@ -425,7 +527,6 @@ export function AdminDashboard({
               </div>
             </div>
 
-            {/* Product List Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm min-w-[900px]">
                 <thead>
@@ -433,7 +534,7 @@ export function AdminDashboard({
                     <th className="pb-3 pr-4">Product &amp; Image</th>
                     <th className="pb-3 pr-4">Price / MRP</th>
                     <th className="pb-3 pr-4">Available Qty</th>
-                    <th className="pb-3 pr-4">Quick Stock Actions</th>
+                    <th className="pb-3 pr-4">Quick Stock</th>
                     <th className="pb-3 pr-4">Visibility</th>
                     <th className="pb-3 text-right">Manage</th>
                   </tr>
@@ -588,11 +689,14 @@ export function AdminDashboard({
               </table>
             </div>
           </div>
-        ) : (
+        )}
+
+        {/* TAB 2: ORDERS */}
+        {tab === 'orders' && (
           <div className="bg-white border border-sky-100 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
             {orders.length === 0 ? (
               <div className="py-14 text-center text-sm text-slate-500">
-                No orders recorded in this session yet. Customer checkouts placed via Checkout appear here automatically.
+                No customer orders yet.
               </div>
             ) : (
               <div className="space-y-3">
@@ -608,6 +712,11 @@ export function AdminDashboard({
                           {ord.paymentStatus}
                         </span>
                         <span className="text-slate-500">{ord.paymentMethod}</span>
+                        {ord.couponCode && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
+                            {ord.couponCode} (-₹{ord.discountAmount})
+                          </span>
+                        )}
                       </div>
                       <p className="font-semibold text-slate-800">
                         {ord.customerName} ({ord.mobile}) · {ord.address}, {ord.cityState} – {ord.pincode}
@@ -615,6 +724,22 @@ export function AdminDashboard({
                       <p className="text-slate-600">
                         {ord.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}
                       </p>
+                      {(ord.rxNote || ord.rxAttachment) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {ord.rxNote && (
+                            <span className="text-amber-800 font-semibold">Rx Note: {ord.rxNote}</span>
+                          )}
+                          {ord.rxAttachment && (
+                            <button
+                              type="button"
+                              onClick={() => setRxPreview(ord.rxAttachment || null)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-bold cursor-pointer"
+                            >
+                              <FileText className="w-3 h-3" /> View Uploaded Rx Photo
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -641,6 +766,183 @@ export function AdminDashboard({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 3: SUPPORT TICKETS */}
+        {tab === 'tickets' && (
+          <div className="bg-white border border-sky-100 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+            {tickets.length === 0 ? (
+              <div className="py-14 text-center text-sm text-slate-500">
+                No customer care tickets submitted yet.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {tickets.map((t) => {
+                  const draftReply = replyDrafts[t.ticketId] ?? t.adminReply ?? '';
+                  return (
+                    <div
+                      key={t.ticketId}
+                      className="border border-sky-100 bg-sky-50/40 rounded-2xl p-4 space-y-3 text-xs"
+                    >
+                      <div className="flex flex-wrap justify-between items-center gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-sm text-slate-900">{t.ticketId}</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-sky-200 font-bold text-sky-700">
+                            {t.status}
+                          </span>
+                          {t.orderId && (
+                            <span className="font-mono text-amber-800 font-bold">Order: {t.orderId}</span>
+                          )}
+                        </div>
+                        <span className="text-slate-500">{t.name} · {t.phone}</span>
+                      </div>
+                      <p className="font-bold text-slate-900">{t.subject}</p>
+                      <p className="text-slate-700 leading-relaxed">{t.message}</p>
+
+                      <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                        <input
+                          type="text"
+                          value={draftReply}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({ ...prev, [t.ticketId]: e.target.value }))
+                          }
+                          placeholder="Write response visible to customer..."
+                          className="flex-1 rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs outline-none focus:border-sky-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveTicket(t.ticketId, 'IN_PROGRESS', draftReply)}
+                          className="px-3.5 py-2 rounded-xl border border-sky-200 bg-white hover:bg-sky-50 font-bold cursor-pointer"
+                        >
+                          Save Reply
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveTicket(t.ticketId, 'RESOLVED', draftReply)}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                        >
+                          Resolve
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: PROMO COUPONS */}
+        {tab === 'coupons' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handleAddCoupon}
+              className="lg:col-span-5 bg-white border border-sky-100 rounded-3xl p-6 shadow-xs space-y-4 text-xs"
+            >
+              <h2 className="font-display font-bold text-lg text-slate-900">Create Promo Code</h2>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Coupon Code *</label>
+                <input
+                  type="text"
+                  required
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. CARE100"
+                  className="w-full rounded-xl border border-sky-200 px-3 py-2 text-sm font-mono uppercase"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Type</label>
+                  <select
+                    value={couponType}
+                    onChange={(e) => setCouponType(e.target.value as 'flat' | 'percent')}
+                    className="w-full rounded-xl border border-sky-200 px-2.5 py-2 text-sm bg-white"
+                  >
+                    <option value="flat">Flat ₹</option>
+                    <option value="percent">% Off</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Value</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={couponVal}
+                    onChange={(e) => setCouponVal(Number(e.target.value))}
+                    className="w-full rounded-xl border border-sky-200 px-2.5 py-2 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Min Cart ₹</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={couponMin}
+                    onChange={(e) => setCouponMin(Number(e.target.value))}
+                    className="w-full rounded-xl border border-sky-200 px-2.5 py-2 text-sm font-mono"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer"
+              >
+                Save Promo Code
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 bg-white border border-sky-100 rounded-3xl p-6 shadow-xs space-y-3">
+              <h2 className="font-display font-bold text-lg text-slate-900">Active Coupons</h2>
+              {coupons.length === 0 ? (
+                <p className="text-xs text-slate-500">No promo codes created yet.</p>
+              ) : (
+                coupons.map((c) => (
+                  <div
+                    key={c.code}
+                    className="flex items-center justify-between border border-sky-100 rounded-2xl p-3.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono font-extrabold text-sm text-sky-700">{c.code}</span>
+                      <span className="ml-3 text-slate-600">
+                        {c.discountType === 'flat' ? `₹${c.value} off` : `${c.value}% off`} (Min ₹
+                        {c.minOrder})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCoupon(c.code)}
+                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Rx Image Lightbox */}
+        {rxPreview && (
+          <div className="fixed inset-0 z-50 bg-slate-900/65 flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-2xl w-full p-5 space-y-3">
+              <div className="flex justify-between items-center">
+                <h3 className="font-bold text-slate-900">Uploaded Prescription</h3>
+                <button
+                  type="button"
+                  onClick={() => setRxPreview(null)}
+                  className="w-8 h-8 rounded-full border border-sky-200 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="relative w-full aspect-[4/3] bg-slate-50 rounded-2xl overflow-hidden">
+                <Image src={rxPreview} alt="Customer prescription" fill className="object-contain" />
+              </div>
+            </div>
           </div>
         )}
 
@@ -693,7 +995,6 @@ export function AdminDashboard({
                       required
                       value={editing.composition}
                       onChange={(e) => setEditing({ ...editing, composition: e.target.value })}
-                      placeholder="e.g. Insulin Glargine 100 IU/ml"
                       className="w-full rounded-xl border border-sky-200 px-3 py-2 text-sm"
                     />
                   </div>
@@ -704,7 +1005,6 @@ export function AdminDashboard({
                       required
                       value={editing.manufacturer}
                       onChange={(e) => setEditing({ ...editing, manufacturer: e.target.value })}
-                      placeholder="e.g. Abbott Diabetes Care"
                       className="w-full rounded-xl border border-sky-200 px-3 py-2 text-sm"
                     />
                   </div>

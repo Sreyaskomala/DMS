@@ -6,7 +6,6 @@ export function SiteFooter() {
   return (
     <footer className="bg-[#081B33] text-white pt-16 pb-14 border-t border-sky-900/40">
       <div className="container mx-auto px-4 sm:px-6">
-        {/* Emergency Medical Banner */}
         <div className="bg-rose-950/75 border border-rose-800/70 rounded-2xl p-4 sm:p-5 mb-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-rose-100">
           <div className="flex items-start sm:items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
@@ -33,7 +32,6 @@ export function SiteFooter() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 mb-12">
-          {/* Brand Column */}
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white">
@@ -58,7 +56,6 @@ export function SiteFooter() {
             </div>
           </div>
 
-          {/* CGM Sensors */}
           <div>
             <h4 className="font-bold text-xs uppercase tracking-[0.18em] text-sky-300 mb-4">
               CGM Sensors Online
@@ -74,10 +71,9 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          {/* Diabetes Therapy Hubs */}
           <div>
             <h4 className="font-bold text-xs uppercase tracking-[0.18em] text-sky-300 mb-4">
-              Diabetes Care Store
+              Customer Care &amp; Account
             </h4>
             <ul className="space-y-2.5 text-sm text-slate-300">
               <li>
@@ -96,46 +92,49 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/marketplace?category=Insulins" className="hover:text-amber-300">
-                  Cold-Chain Insulins (2°C–8°C)
+                <Link href="/login" className="hover:text-amber-300">
+                  My Account &amp; Order Tracker
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/marketplace?category=Insulin+Coolers+%26+Hypo+Care"
-                  className="hover:text-amber-300"
-                >
-                  Insulin Coolers &amp; Glucagon
+                <Link href="/contact" className="hover:text-amber-300">
+                  Customer Care &amp; Rx Help
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Support & Dispatch */}
           <div>
             <h4 className="font-bold text-xs uppercase tracking-[0.18em] text-sky-300 mb-4">
-              Dispatch &amp; Support
+              Policies &amp; Legal
             </h4>
             <ul className="space-y-2.5 text-sm text-slate-300">
+              <li>
+                <Link href="/shipping-policy" className="hover:text-amber-300">
+                  Cold-Chain Shipping Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className="hover:text-amber-300">
+                  Return &amp; Refund Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy-policy" className="hover:text-amber-300">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-amber-300">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
               <li>
                 <Link href="/about" className="hover:text-amber-300">
                   About Insulin Inside
                 </Link>
               </li>
-              <li>
-                <Link href="/contact" className="hover:text-amber-300">
-                  Order &amp; Prescription Help
-                </Link>
-              </li>
-              <li>
-                <Link href="/login" className="hover:text-amber-300">
-                  Login · Order Tracker · Admin
-                </Link>
-              </li>
-              <li className="text-slate-400 text-xs pt-1">
-                Priority Dispatch: Hyderabad (Telangana), Vizag &amp; Vijayawada (AP), &amp; All India
-              </li>
-              <li className="font-mono text-xs text-sky-300">support@insulininside.org</li>
+              <li className="font-mono text-xs text-sky-300 pt-1">support@insulininside.org</li>
             </ul>
           </div>
         </div>

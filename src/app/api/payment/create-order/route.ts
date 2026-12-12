@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getPublicCatalogProducts } from '@/lib/inventory-store';
+import { calculateValidatedOrderPricing } from '@/lib/order-pricing';
 
 const createOrderSchema = z.object({
+  couponCode: z.string().optional(),
   items: z
     .array(
       z.object({
@@ -26,30 +27,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const catalog = await getPublicCatalogProducts();
-    let amountInr = 0;
-    const lineItems = parsed.data.items.map((reqItem) => {
-      const product = catalog.find((p) => p.id === reqItem.id);
-      if (!product) {
-        throw new Error(`Unknown product: ${reqItem.id}`);
-      }
-      if ((product.stockQty ?? 0) < reqItem.quantity) {
-        throw new Error(
-          product.stockQty <= 0
-            ? `${product.name} is currently out of stock.`
-            : `Only ${product.stockQty} unit(s) left for ${product.name}.`
-        );
-      }
-      const lineTotal = product.price * reqItem.quantity;
-      amountInr += lineTotal;
-      return {
-        id: product.id,
-        name: product.name,
-        quantity: reqItem.quantity,
-        unitPrice: product.price,
-        lineTotal,
-      };
-    });
+    const { lineItems, discountAmount, appliedCoupon, totalAmount: amountInr } =
+      await calculateValidatedOrderPricing(parsed.data.items, parsed.data.couponCode, true);
 
     const amountPaise = Math.round(amountInr * 100);
     const receipt = `II-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
@@ -92,19 +71,21 @@ export async function POST(request: Request) {
         receipt,
         amount: amountPaise,
         amountInr,
+        discountAmount,
+        couponCode: appliedCoupon,
         currency: 'INR',
         items: lineItems,
       });
     }
 
-    // Fallback when Razorpay keys are not yet configured in environment:
-    // supports direct UPI payment + Pay on Delivery while keeping server-verified pricing.
     return NextResponse.json({
       success: true,
       mode: 'direct',
       receipt,
       amount: amountPaise,
       amountInr,
+      discountAmount,
+      couponCode: appliedCoupon,
       currency: 'INR',
       upiId: process.env.NEXT_PUBLIC_UPI_ID || 'insulininside@icici',
       merchantName: 'Insulin Inside',

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X, ShoppingBag, Activity, Search } from 'lucide-react';
+import { Menu, X, ShoppingBag, Activity, Search, Heart, User } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 
 const NAV_LINKS = [
@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { name: 'Insulins', href: '/marketplace?category=Insulins' },
   { name: 'Type 1 (TD1)', href: '/diabetes/type-1' },
   { name: 'Type 2 Care', href: '/diabetes/type-2' },
-  { name: 'Contact', href: '/contact' },
+  { name: 'Customer Care', href: '/contact' },
 ] as const;
 
 export function MarketingHeader() {
@@ -19,7 +19,7 @@ export function MarketingHeader() {
   const [searchQuery, setSearchQuery] = useState('');
   const pathname = usePathname();
   const router = useRouter();
-  const { totalItems, subtotal, openCart } = useCart();
+  const { totalItems, subtotal, wishlistIds, openCart } = useCart();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,13 +30,11 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-sky-100 shadow-xs">
-      {/* Slim Top Announcement Strip */}
       <div className="bg-[#0B2A4A] text-sky-100 text-[11px] font-medium py-1.5 px-4 text-center">
-        Free Pan-India Shipping Included · All Taxes Paid · Dispatch Mon–Sat · Direct Orders &amp; Cold-Chain Insulin Supply
+        Free Pan-India Shipping Included · All Taxes Paid · Dispatch Mon–Sat · Cold-Chain 2°C–8°C Insulin Supply
       </div>
 
-      <div className="container mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-        {/* Brand */}
+      <div className="container mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Insulin Inside home">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 flex items-center justify-center text-white shadow-xs">
             <Activity className="w-5 h-5" />
@@ -51,14 +49,14 @@ export function MarketingHeader() {
           </div>
         </Link>
 
-        {/* Inline Store Search */}
+        {/* Search */}
         <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-md relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search Libre 2 Plus, iCan i6, Linx CGM, Lantus..."
+            placeholder="Search Libre 2 Plus, iCan i6, salt, Lantus..."
             className="w-full pl-9 pr-20 py-2 rounded-full border border-sky-200 bg-sky-50/50 text-xs text-slate-900 outline-none focus:border-sky-500 focus:bg-white"
           />
           <button
@@ -69,7 +67,7 @@ export function MarketingHeader() {
           </button>
         </form>
 
-        {/* Desktop Links */}
+        {/* Nav */}
         <nav className="hidden xl:flex items-center gap-5" aria-label="Primary navigation">
           {NAV_LINKS.map((link) => {
             const baseHref = link.href.split('?')[0];
@@ -88,14 +86,28 @@ export function MarketingHeader() {
           })}
         </nav>
 
-        {/* Actions */}
+        {/* Actions (Customer only — zero admin link) */}
         <div className="flex items-center gap-2 shrink-0">
           <Link
-            href="/login"
-            className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full border border-sky-200 bg-white hover:bg-sky-50 text-xs font-semibold text-slate-700"
+            href="/wishlist"
+            aria-label="Wishlist"
+            className="relative h-9 w-9 rounded-full border border-sky-200 bg-white hover:bg-sky-50 text-slate-600 hover:text-rose-500 flex items-center justify-center"
           >
-            Login / Track
+            <Heart className="w-4 h-4" />
+            {wishlistIds.length > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {wishlistIds.length}
+              </span>
+            )}
           </Link>
+
+          <Link
+            href="/login"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-sky-200 bg-white hover:bg-sky-50 text-xs font-semibold text-slate-700"
+          >
+            <User className="w-3.5 h-3.5 text-sky-600" /> Account
+          </Link>
+
           <button
             type="button"
             onClick={openCart}
@@ -121,7 +133,7 @@ export function MarketingHeader() {
         </div>
       </div>
 
-      {/* Mobile Search & Links Drawer */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="xl:hidden border-t border-sky-100 bg-white px-4 py-4 space-y-3">
           <form onSubmit={handleSearch} className="flex md:hidden relative">
@@ -157,7 +169,7 @@ export function MarketingHeader() {
               onClick={() => setMobileOpen(false)}
               className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-sky-50"
             >
-              Login &amp; Track Order
+              Customer Login &amp; Order Tracker
             </Link>
             <Link
               href="/checkout"

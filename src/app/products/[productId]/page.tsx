@@ -17,6 +17,7 @@ import { ALL_STORE_PRODUCTS, SITE_URL } from '@/lib/store-catalog';
 import { getClinicalProductProfile } from '@/lib/clinical-seo';
 import { getProductById, getPublicCatalogProducts } from '@/lib/inventory-store';
 import { AddToCartButton } from '@/components/add-to-cart-button';
+import { PincodeChecker } from '@/components/pincode-checker';
 import { ProductCard } from '@/components/product-card';
 
 export const dynamic = 'force-dynamic';
@@ -242,10 +243,12 @@ export default async function ProductDetailPage({ params }: Props) {
                 <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
                   <FileText className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Schedule H Prescription Medicine:</strong> Upload or share doctor prescription on WhatsApp after placing your order before dispatch.
+                    <strong>Schedule H Prescription Medicine:</strong> Upload or share doctor prescription during checkout or on WhatsApp before dispatch.
                   </span>
                 </div>
               )}
+
+              <PincodeChecker coldChain={product.coldChain} />
             </div>
           </div>
         </section>

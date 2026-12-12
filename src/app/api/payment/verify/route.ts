@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getPublicCatalogProducts, recordStoreOrder } from '@/lib/inventory-store';
+import { getCustomerSession } from '@/lib/customer-auth';
+import { recordStoreOrder } from '@/lib/inventory-store';
+import { calculateValidatedOrderPricing } from '@/lib/order-pricing';
 
 const verifySchema = z.object({
   razorpay_order_id: z.string().min(3),
@@ -14,6 +16,8 @@ const verifySchema = z.object({
   mobile: z.string().min(10),
   email: z.string().email().optional().or(z.literal('')),
   rxNote: z.string().optional(),
+  rxAttachment: z.string().max(1_500_000).optional(),
+  couponCode: z.string().optional(),
   items: z
     .array(
       z.object({
@@ -56,26 +60,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const catalog = await getPublicCatalogProducts();
-    const lineItems = parsed.data.items.map((reqItem) => {
-      const product = catalog.find((p) => p.id === reqItem.id);
-      if (!product) {
-        throw new Error(`Unknown product: ${reqItem.id}`);
-      }
-      return {
-        id: product.id,
-        name: product.name,
-        quantity: reqItem.quantity,
-        unitPrice: product.price,
-        lineTotal: product.price * reqItem.quantity,
-      };
-    });
+    const { lineItems, discountAmount, appliedCoupon, totalAmount } =
+      await calculateValidatedOrderPricing(parsed.data.items, parsed.data.couponCode, true);
 
-    const totalAmount = lineItems.reduce((sum, line) => sum + line.lineTotal, 0);
+    const customerSession = await getCustomerSession();
     const orderId = `II-${Date.now().toString().slice(-6)}-${razorpay_payment_id.slice(-4).toUpperCase()}`;
 
     await recordStoreOrder({
       orderId,
+      customerId: customerSession?.customerId,
       customerName: parsed.data.customerName,
       mobile: parsed.data.mobile,
       address: parsed.data.address,
@@ -83,6 +76,9 @@ export async function POST(request: Request) {
       pincode: parsed.data.pincode,
       email: parsed.data.email || undefined,
       rxNote: parsed.data.rxNote || undefined,
+      rxAttachment: parsed.data.rxAttachment || undefined,
+      couponCode: appliedCoupon,
+      discountAmount,
       paymentMethod: 'Razorpay Online (UPI / Card / NetBanking)',
       paymentStatus: 'PAID',
       paymentReference: razorpay_payment_id,
@@ -98,6 +94,8 @@ export async function POST(request: Request) {
       paymentStatus: 'PAID',
       paymentMethod: 'Razorpay Online (UPI / Card / NetBanking)',
       paymentReference: razorpay_payment_id,
+      discountAmount,
+      couponCode: appliedCoupon,
       totalAmount,
       items: lineItems,
     });
