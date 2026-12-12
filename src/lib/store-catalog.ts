@@ -47,7 +47,7 @@ export const CGM_PRODUCTS: StoreProduct[] = [
     unitLabel: '1 Sensor Pack (15 Days)',
     tagline: '15-day continuous glucose monitor with minute-by-minute Bluetooth alarms.',
     description:
-      'Genuine Abbott FreeStyle Libre 2 Plus CGM sensor delivering automatic real-time glucose readings every minute directly to your smartphone—no routine fingersticks needed. Ideal for Type 1 (TD1) intensive insulin therapy and Type 2 diabetes tight glycemic control.',
+      'Genuine Abbott FreeStyle Libre 2 Plus CGM sensor delivering automatic real-time glucose readings every minute directly to your smartphone—no routine fingersticks needed. Ideal for Type 1 (T1D) intensive insulin therapy and Type 2 diabetes tight glycemic control.',
     highlights: [
       '15 Days Continuous Wear',
       'Optional Real-Time High/Low Bluetooth Alarms',
@@ -116,7 +116,7 @@ export const CGM_PRODUCTS: StoreProduct[] = [
     unitLabel: '1 Sensor Pack (15 Days)',
     tagline: 'Slim all-in-one wearable 15-day CGM sensor compatible with Linx & Vitatok ecosystems.',
     description:
-      'Compact, lightweight real-time 15-day CGM sensor used across Linx and Vitatok continuous monitoring apps. Delivers automatic Bluetooth glucose updates with trend arrows to help Type 1 (TD1) and Type 2 diabetes patients adjust meals, exercise, and insulin safely.',
+      'Compact, lightweight real-time 15-day CGM sensor used across Linx and Vitatok continuous monitoring apps. Delivers automatic Bluetooth glucose updates with trend arrows to help Type 1 (T1D) and Type 2 diabetes patients adjust meals, exercise, and insulin safely.',
     highlights: [
       '15 Days Continuous Bluetooth Tracking',
       'Compact 1-Piece Wearable Sensor',
@@ -187,7 +187,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     price: 795,
     mrp: 985,
     unitLabel: '3 ml Pre-Filled Disposable Pen',
-    tagline: '24-hour once-daily background basal insulin for Type 1 (TD1) & Type 2 diabetes.',
+    tagline: '24-hour once-daily background basal insulin for Type 1 (T1D) & Type 2 diabetes.',
     description:
       'Long-acting basal insulin analog (Insulin Glargine rDNA) delivering steady 24-hour glucose control without pronounced peaks. Packed with cold-chain ice-gel insulation for 2°C–8°C safety during transit. Valid prescription required.',
     highlights: [
@@ -291,7 +291,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     unitLabel: '3 ml FlexPen',
     tagline: 'Fast-acting mealtime bolus insulin acting within 10–20 minutes.',
     description:
-      'Rapid-acting insulin analog used right before meals to blunt post-prandial glucose spikes in Type 1 (TD1) basal-bolus regimens and Type 2 diabetes.',
+      'Rapid-acting insulin analog used right before meals to blunt post-prandial glucose spikes in Type 1 (T1D) basal-bolus regimens and Type 2 diabetes.',
     highlights: ['Onset in 10–20 Minutes', 'Flexible Mealtime Dosing', 'Cold-Chain 2°C–8°C'],
     prescriptionRequired: true,
     coldChain: true,
@@ -570,7 +570,7 @@ export const INSULIN_AND_MEDICINE_PRODUCTS: StoreProduct[] = [
     price: 1520,
     mrp: 1850,
     unitLabel: 'Emergency Injection Kit',
-    tagline: 'Life-saving emergency rescue injection for severe hypoglycemia in Type 1 (TD1) diabetes.',
+    tagline: 'Life-saving emergency rescue injection for severe hypoglycemia in Type 1 (T1D) diabetes.',
     description:
       'Critical emergency hypoglycemic rescue kit for patients with Type 1 diabetes experiencing severe low blood sugar where oral sugar cannot be swallowed safely.',
     highlights: ['Essential for T1D Households & Schools', 'Cold-Chain Insured', 'Schedule H Rx Required'],
@@ -598,11 +598,11 @@ export const DIABETES_STORE_FAQS = [
   },
   {
     q: 'How fast do you deliver CGMs and insulin to Hyderabad, Telangana, Andhra Pradesh & all of India?',
-    a: 'Orders placed before dispatch cutoff ship the same working day (Monday to Saturday) and arrive within 4 to 5 working days anywhere in India, with priority express dispatch corridors across Hyderabad, Secunderabad, Telangana, Visakhapatnam (Vizag), Vijayawada, and Andhra Pradesh.',
+    a: 'Orders placed before 3 PM IST Monday to Saturday are scheduled for same-day or next-working-day dispatch after any required prescription verification. Estimated transit is 1–2 working days on eligible Telangana and Andhra Pradesh routes and 4–5 working days elsewhere, subject to courier coverage.',
   },
   {
-    q: 'Do you support Type 1 Diabetes (T1D / TD1) and Type 2 Diabetes medicines together?',
-    a: 'Yes. Insulin Inside is India’s dedicated diabetes store covering Type 1 (TD1) essentials — real-time CGMs, basal & rapid-acting insulins (Lantus, Tresiba, NovoRapid, Fiasp, Humalog), pen needles, FRIO/Godrej coolers, and Glucagon rescue kits — plus Type 2 treatments including Rybelsus, Jardiance, Forxiga, and Metformin.',
+    q: 'Do you support Type 1 Diabetes (T1D) and Type 2 Diabetes medicines together?',
+    a: 'Yes. Insulin Inside is India’s dedicated diabetes store covering Type 1 (T1D) essentials — real-time CGMs, basal & rapid-acting insulins (Lantus, Tresiba, NovoRapid, Fiasp, Humalog), pen needles, FRIO/Godrej coolers, and Glucagon rescue kits — plus Type 2 treatments including Rybelsus, Jardiance, Forxiga, and Metformin.',
   },
   {
     q: 'Are shipping charges or GST extra at checkout?',

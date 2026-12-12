@@ -44,13 +44,13 @@ export function getCurrentDispatchWindow(now = new Date()): string {
   const hour = ist.getHours();
 
   if (day === 0) {
-    return 'Sunday order · Dispatches Monday morning';
+    return 'Sunday order · Expected dispatch Monday after verification';
   }
   if (day === 6 && hour >= 15) {
-    return 'After Sat 3:00 PM IST cutoff · Dispatches Monday morning';
+    return 'After Sat 3:00 PM IST cutoff · Expected dispatch Monday after verification';
   }
   if (hour < 15) {
-    return 'Same working day dispatch (ordered before 3:00 PM IST)';
+    return 'Same or next working day after verification (before 3:00 PM IST)';
   }
   return 'Next working day dispatch (after 3:00 PM IST cutoff)';
 }
@@ -120,8 +120,8 @@ export function evaluatePincodeDelivery(
     dispatchWindow,
     coldChainSupported: true,
     thermalNote: hasColdChain
-      ? 'Includes 2°C–8°C EPS box & conditioned gel packs'
-      : 'Free insured courier & GST included',
+      ? 'Regional estimate only. Confirm cold-chain availability for this PIN before ordering.'
+      : 'Regional estimate only. Exact courier coverage requires confirmation.',
   };
 }
 

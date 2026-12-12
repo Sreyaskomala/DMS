@@ -398,29 +398,41 @@ export async function updateCustomerProfile(
   });
 }
 
-// ---------- ATOMIC ORDERS, RESERVATION & PAYMENT RECONCILIATION (C01, C02, C03) ----------
+// Pending orders hold stock in the shared snapshot until payment or timeout.
+// This lock serialises one process only. Cross-worker writes still need a DB transaction.
+const HOLD_MS = 15 * 60 * 1000;
+
+function planStock(state: PersistedState, order: StoreOrderRecord) {
+  const now = Date.now();
+  const held = new Map<string, number>();
+  for (const pending of state.orders) {
+    if (pending === order || pending.paymentStatus !== 'PENDING_PAYMENT') continue;
+    if (!(Date.parse(pending.createdAt) + HOLD_MS > now)) continue;
+    for (const item of pending.items) {
+      held.set(item.id, (held.get(item.id) ?? 0) + item.quantity);
+    }
+  }
+  const requested = new Map<string, number>();
+  for (const item of order.items) {
+    if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('Invalid quantity');
+    requested.set(item.id, (requested.get(item.id) ?? 0) + item.quantity);
+  }
+  return Array.from(requested, ([id, quantity]) => {
+    const product = state.products.find(p => p.id === id);
+    if (!product) throw new Error('Unknown product');
+    const available = product.stockQty - (held.get(id) ?? 0);
+    if (quantity > available) {
+      throw new Error('Available units for ' + product.name + ': ' + Math.max(0, available) + '. Pending payments hold stock for up to 15 minutes.');
+    }
+    return { product, nextQty: product.stockQty - quantity };
+  });
+}
+
 export async function commitAtomicDirectOrder(order: StoreOrderRecord): Promise<StoreOrderRecord> {
   return withStateLock(async () => {
     const state = await loadState();
 
-    // 1. Validate stock for every line inside mutex lock before writing
-    const decrements: { product: StoreProduct; nextQty: number; prevQty: number }[] = [];
-    for (const item of order.items) {
-      const prod = state.products.find((p) => p.id === item.id);
-      if (!prod) throw new Error(`Unknown product: ${item.id}`);
-      if (prod.stockQty < item.quantity) {
-        throw new Error(
-          prod.stockQty <= 0
-            ? `${prod.name} is currently out of stock.`
-            : `Only ${prod.stockQty} unit(s) left for ${prod.name}.`
-        );
-      }
-      decrements.push({
-        product: prod,
-        prevQty: prod.stockQty,
-        nextQty: prod.stockQty - item.quantity,
-      });
-    }
+    const decrements = planStock(state, order);
 
     // 2. Apply decrements and insert order in Supabase if configured (with rollback on error)
     if (hasSupabase()) {
@@ -461,18 +473,7 @@ export async function createPendingGatewayOrder(order: StoreOrderRecord): Promis
   return withStateLock(async () => {
     const state = await loadState();
 
-    // Verify stock cleanly at initiation time before launching Razorpay popup
-    for (const item of order.items) {
-      const prod = state.products.find((p) => p.id === item.id);
-      if (!prod) throw new Error(`Unknown product: ${item.id}`);
-      if (prod.stockQty < item.quantity) {
-        throw new Error(
-          prod.stockQty <= 0
-            ? `${prod.name} is currently out of stock.`
-            : `Only ${prod.stockQty} unit(s) left for ${prod.name}.`
-        );
-      }
-    }
+    planStock(state, order);
 
     if (hasSupabase()) {
       await supabaseFetch('store_orders', 'POST', '', order);
@@ -509,38 +510,37 @@ export async function reconcilePaidOrder(params: {
       return { order, alreadyReconciled: true };
     }
 
-    // Deduct stock idempotently ONCE upon transitioning PENDING_PAYMENT -> PAID
-    for (const item of order.items) {
-      const prod = state.products.find((p) => p.id === item.id);
-      if (prod) {
-        const nextQty = Math.max(0, prod.stockQty - item.quantity);
-        prod.stockQty = nextQty;
-        if (hasSupabase()) {
-          await supabaseFetch('store_products', 'PATCH', `id=eq.${encodeURIComponent(item.id)}`, {
-            stockQty: nextQty,
-          });
-        }
+    // A late capture must not silently oversell or deduct a partial basket.
+    const decrements = planStock(state, order);
+    if (hasSupabase()) {
+      for (const { product, nextQty } of decrements) {
+        await supabaseFetch('store_products', 'PATCH', 'id=eq.' + encodeURIComponent(product.id), {
+          stockQty: nextQty,
+        });
       }
     }
 
-    order.paymentStatus = 'PAID';
-    order.paymentMethod = 'Razorpay Online (UPI / Card / NetBanking)';
-    order.paymentReference = params.razorpayPaymentId;
-    order.updatedAt = new Date().toISOString();
+    const paid = { ...order };
+    paid.paymentStatus = 'PAID';
+    paid.paymentMethod = 'Razorpay Online (UPI / Card / NetBanking)';
+    paid.paymentReference = params.razorpayPaymentId;
+    paid.updatedAt = new Date().toISOString();
 
     if (hasSupabase()) {
       await supabaseFetch(
         'store_orders',
         'PATCH',
-        `orderId=eq.${encodeURIComponent(order.orderId)}`,
+        `orderId=eq.${encodeURIComponent(paid.orderId)}`,
         {
           paymentStatus: 'PAID',
-          paymentMethod: order.paymentMethod,
-          paymentReference: order.paymentReference,
+          paymentMethod: paid.paymentMethod,
+          paymentReference: paid.paymentReference,
         }
       );
     }
 
+    for (const { product, nextQty } of decrements) product.stockQty = nextQty;
+    Object.assign(order, paid);
     if (params.eventId) {
       state.reconciledEventIds.push(params.eventId);
     }

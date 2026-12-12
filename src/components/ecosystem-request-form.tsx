@@ -66,6 +66,12 @@ export function EcosystemRequestForm({
         <p className="text-xs sm:text-sm text-slate-600 mt-1">{subtitle}</p>
       </div>
 
+      <p className="text-sm text-slate-700">
+        This creates a support ticket with your name, number, topic and note. Our team aims to
+        follow up within 24 hours. For children, a parent or guardian should submit the request.
+        Leave out medical records and sensitive details. This inbox is not monitored for emergencies.
+        {' '}<a className="underline" href="/privacy-policy">Privacy and deletion</a>
+      </p>
       {error && (
         <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold p-3 rounded-xl">
           {error}
@@ -77,7 +83,7 @@ export function EcosystemRequestForm({
           <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
           <span>
             Request logged (Reference: <strong className="font-mono">{ticketId}</strong>). Our
-            coordinator will follow up within 24 hours. Keep clinical details concise here.
+            team aims to follow up within 24 hours.
           </span>
         </div>
       )}

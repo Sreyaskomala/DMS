@@ -5,7 +5,7 @@ import { reconcilePaidOrder } from '@/lib/inventory-store';
 export async function POST(request: Request) {
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!webhookSecret) {
-    return NextResponse.json({ received: true, verified: false }, { status: 200 });
+    return NextResponse.json({ error: 'Webhook configuration missing' }, { status: 503 });
   }
 
   const signature = request.headers.get('x-razorpay-signature');
@@ -48,6 +48,10 @@ export async function POST(request: Request) {
         eventId,
       });
 
+      if (!reconciled.order) {
+        console.error('Unmatched captured payment', razorpayOrderId);
+        return NextResponse.json({ error: 'Order reconciliation pending' }, { status: 503 });
+      }
       return NextResponse.json({
         received: true,
         verified: true,
@@ -58,7 +62,11 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ received: true, verified: true, event: event.event || 'ignored' });
-  } catch {
-    return NextResponse.json({ error: 'Malformed webhook payload' }, { status: 400 });
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: 'Malformed webhook payload' }, { status: 400 });
+    }
+    console.error('Payment reconciliation failed', request.headers.get('x-razorpay-event-id'));
+    return NextResponse.json({ error: 'Reconciliation pending' }, { status: 503 });
   }
 }

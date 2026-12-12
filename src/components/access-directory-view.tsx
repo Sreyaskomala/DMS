@@ -68,7 +68,7 @@ export function AccessDirectoryView() {
                   <span>{prog.states.join(' · ')}</span>
                 </div>
                 <span className="text-[10px] font-mono bg-emerald-50 text-emerald-900 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  Verified {prog.lastChecked}
+                  Listed {prog.lastChecked} · Confirm availability
                 </span>
               </div>
               <h2 className="font-display text-lg font-extrabold text-slate-900">{prog.name}</h2>

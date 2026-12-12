@@ -5,7 +5,7 @@ import { InsideTrackView } from '@/components/inside-track-view';
 export const metadata: Metadata = {
   title: 'Inside Track — Personal Diabetes Dashboard & CGM Analyzer | Insulin Inside',
   description:
-    'Log daily blood glucose, meals, carbs, exercise, sleep, and diabetes expenses, upload LibreView/iCan/Linx CSV reports for Time-in-Range, and export structured consultation summaries for your doctor.',
+    'Log daily blood glucose, meals, carbs, exercise, sleep, and diabetes expenses, review labelled glucose CSV readings, and export structured consultation summaries for your doctor.',
   alternates: { canonical: `${SITE_URL}/track` },
 };
 
@@ -21,7 +21,7 @@ export default function InsideTrackPage() {
             Inside Track: Understand Your Glucose &amp; Daily Patterns
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Keep your glucose readings, CGM CSV Time-in-Range summaries, food &amp; activity diary,
+            Keep your glucose readings, CSV reading summaries, food &amp; activity diary,
             sensor expiry countdown, and doctor consultation report organized in one place.
           </p>
         </div>

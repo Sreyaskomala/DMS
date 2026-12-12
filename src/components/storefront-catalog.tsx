@@ -174,7 +174,7 @@ export function StorefrontCatalog({
                     : 'bg-sky-50/70 text-slate-700 border-sky-200 hover:border-amber-400'
                 }`}
               >
-                {target === 'All' ? 'All Types' : target}
+                {target === 'All' ? 'All Types' : target.replace('T1D / TD1', 'T1D')}
               </button>
             ))}
           </div>

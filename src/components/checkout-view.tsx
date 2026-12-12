@@ -219,7 +219,7 @@ export function CheckoutView() {
     ? deliveryQuote.serviceable
       ? `${deliveryQuote.etaLabel} (${deliveryQuote.regionLabel})`
       : deliveryQuote.etaLabel
-    : 'Enter 6-digit PIN for confirmed delivery ETA';
+    : 'Enter a 6-digit PIN for an estimate';
 
   const handleApplyCoupon = async () => {
     setCouponMsg('');
@@ -369,23 +369,11 @@ export function CheckoutView() {
               const verifyRes = await fetch('/api/payment/verify', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  ...response,
-                  customerName: name.trim(),
-                  address: address.trim(),
-                  cityState: cityState.trim(),
-                  pincode: pincode.trim(),
-                  mobile: mobile.trim(),
-                  email: email.trim(),
-                  rxNote: rxNote.trim(),
-                  rxAttachment: rxAttachment || undefined,
-                  couponCode: appliedCoupon?.code || undefined,
-                  items: items.map((i) => ({ id: i.product.id, quantity: i.quantity })),
-                }),
+                body: JSON.stringify(response),
               });
               const verifyData = await verifyRes.json();
               if (!verifyRes.ok || !verifyData.success) {
-                setErrorMsg(verifyData.error || 'Payment verification failed.');
+                setErrorMsg((verifyData.error || 'Payment verification pending.') + ' Reference: ' + response.razorpay_payment_id);
                 setSubmitting(false);
                 return;
               }
@@ -736,12 +724,6 @@ export function CheckoutView() {
                   onChange={(e) => {
                     const nextPin = e.target.value.replace(/\D/g, '');
                     setPincode(nextPin);
-                    if (nextPin.length === 6 && !cityState.trim()) {
-                      const q = evaluatePincodeDelivery(nextPin, hasColdChain);
-                      if (q.serviceable && q.regionLabel) {
-                        setCityState(q.regionLabel);
-                      }
-                    }
                   }}
                   placeholder="e.g. 500034"
                   className="w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3.5 py-2.5 text-sm font-mono text-slate-900 outline-none focus:border-sky-500 focus:bg-white"
@@ -1065,7 +1047,7 @@ export function CheckoutView() {
 
           <div className="space-y-2 text-xs border-t border-sky-100 pt-4">
             <div className="flex justify-between text-slate-600">
-              <span>Confirmed ETA</span>
+              <span>Estimated delivery</span>
               <span className="font-semibold text-slate-900 text-right max-w-[60%]">
                 {activeEtaSummary}
               </span>
